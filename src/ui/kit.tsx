@@ -129,10 +129,21 @@ export function download(name: string, text: string, type = 'text/plain') {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+let copiedPending = false;
+
+/** Al bloquear: si la app copió una clave y todavía no la borró, se intenta borrar ya (solo funciona con foco). */
+export function clearCopiedSecret(): void {
+  if (!copiedPending) return;
+  copiedPending = false;
+  navigator.clipboard?.writeText('').catch(() => undefined);
+}
+
 /** Copia y borra el portapapeles a los 30 segundos si sigue teniendo lo mismo. */
 export async function copySecret(text: string): Promise<void> {
   await navigator.clipboard.writeText(text);
+  copiedPending = true;
   setTimeout(async () => {
+    copiedPending = false;
     try {
       if ((await navigator.clipboard.readText()) === text) await navigator.clipboard.writeText('');
     } catch {

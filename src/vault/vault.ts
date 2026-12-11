@@ -6,7 +6,7 @@
  * Agregar o quitar una ranura no recifra las entradas. VK solo existe en memoria mientras la bóveda está abierta.
  */
 import { open, seal } from '../crypto/aead';
-import { concat, fromBase64, randomBytes, toBase64, utf8, wipe } from '../crypto/bytes';
+import { concat, equalConstantTime, fromBase64, randomBytes, toBase64, utf8, wipe } from '../crypto/bytes';
 import { type Argon2Params, ARGON2_FLOOR, INFO, argon2id as defaultArgon2, assertParams, hkdf } from '../crypto/kdf';
 import { normalizePhrase, newRecoveryCode, recoveryCodeToEntropy } from '../crypto/words';
 import type { Entry, EntryRecord, NewEntry, SlotKind, SlotRecord, VaultFile } from './types';
@@ -16,6 +16,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 export type Argon2Fn = (password: Uint8Array, salt: Uint8Array, p: Argon2Params) => Promise<Uint8Array>;
 
 export const KEYFILE_LEN = 32;
+export const MIN_WORDS_WITHOUT_KEYFILE = 8;
 const KEYFILE_HEADER = 'POSTQKEY-KEYFILE-V1';
 
 export class WrongCredentialsError extends Error {
@@ -51,19 +52,35 @@ export function canonicalJson(v: unknown): string {
   return JSON.stringify(v ?? null);
 }
 
-/** Resumen de todo lo que importa del archivo, en orden fijo. La firma cubre esto. */
+/**
+ * Resumen de todo lo que importa del archivo, en orden fijo. La firma cubre esto.
+ * Formato de firma 2: suma formato, versión, fecha de creación y fecha de guardado.
+ * El formato 1 se sigue aceptando para copias firmadas antes; al guardar de nuevo pasan al 2.
+ */
 export function fileDigest(f: VaultFile): Uint8Array {
-  const body = canonicalJson([
-    'postqkey/v1/file', f.id, f.seq ?? 0, f.kdf, f.slots,
-    f.entries, f.identity ? [f.identity.kem, f.identity.ed, f.identity.dsa] : null,
-  ]);
+  const pubs = f.identity ? [f.identity.kem, f.identity.ed, f.identity.dsa] : null;
+  const body =
+    f.sigVersion === 2
+      ? canonicalJson(['postqkey/v2/file', f.format, f.version, f.id, f.createdAt, f.savedAt ?? null, f.seq ?? 0, f.kdf, f.slots, f.entries, pubs])
+      : canonicalJson(['postqkey/v1/file', f.id, f.seq ?? 0, f.kdf, f.slots, f.entries, pubs]);
   return sha256(utf8(body));
 }
 
 export class TamperedFileError extends Error {
-  constructor() {
-    super('La firma del archivo no coincide: alguien lo modificó.');
+  constructor(message = 'La firma del archivo no coincide: alguien lo modificó.') {
+    super(message);
     this.name = 'TamperedFileError';
+  }
+}
+
+/**
+ * Un archivo sin firma se rechaza siempre. Si se aceptara, quien pueda escribir el archivo (la nube, el pendrive)
+ * borraría la firma y el contador y con eso podría quitar entradas o volver a versiones viejas sin que se note.
+ */
+export class UnsignedFileError extends TamperedFileError {
+  constructor() {
+    super('Este archivo no tiene firma. Puede ser una copia alterada o de una versión muy vieja de PostQKey.');
+    this.name = 'UnsignedFileError';
   }
 }
 
@@ -164,6 +181,10 @@ export interface Created {
 export async function createVault(opts: CreateOptions): Promise<Created> {
   const kdf = opts.kdf ?? ARGON2_FLOOR;
   assertParams(kdf);
+  // Sin pendrive, la frase es el único secreto: 8 palabras (88 bits) como mínimo.
+  if (!opts.keyfile && normalizePhrase(opts.passphrase).split(' ').length < MIN_WORDS_WITHOUT_KEYFILE) {
+    throw new Error(`Sin pendrive, la frase tiene que tener al menos ${MIN_WORDS_WITHOUT_KEYFILE} palabras.`);
+  }
   const argon2 = opts.argon2 ?? defaultArgon2;
   const id = crypto.randomUUID();
   const vk = randomBytes(32);
@@ -178,14 +199,22 @@ export async function createVault(opts: CreateOptions): Promise<Created> {
     await makeSlot(id, vk, { kind: 'recovery', entropy: recovery.entropy }, 'Kit de emergencia', kdf, argon2),
   ];
   const file: VaultFile = { format: 'postqkey-vault', version: 1, id, createdAt: now(), kdf, slots, entries: [] };
-  return { vault: new UnlockedVault(file, vk, argon2), recoveryWords: recovery.words, recoveryEntropy: recovery.entropy };
+  const vault = new UnlockedVault(file, vk, argon2);
+  // Firmada desde el primer momento: no existe ningún archivo legítimo sin firma.
+  vault.signedFile();
+  return { vault, recoveryWords: recovery.words, recoveryEntropy: recovery.entropy };
 }
 
 export function validateVaultFile(data: unknown): VaultFile {
   const f = data as VaultFile;
-  if (!f || f.format !== 'postqkey-vault' || f.version !== 1 || !Array.isArray(f.slots) || !Array.isArray(f.entries)) {
+  if (
+    !f || typeof f !== 'object' || f.format !== 'postqkey-vault' || f.version !== 1 || typeof f.id !== 'string' ||
+    !Array.isArray(f.slots) || !Array.isArray(f.entries) || !f.kdf || typeof f.kdf !== 'object'
+  ) {
     throw new Error('El archivo no es una bóveda de PostQKey válida.');
   }
+  if (f.seq !== undefined && (!Number.isSafeInteger(f.seq) || f.seq < 0)) throw new Error('El archivo no es una bóveda de PostQKey válida.');
+  if (f.sigVersion !== undefined && f.sigVersion !== 2) throw new Error('El archivo no es una bóveda de PostQKey válida.');
   assertParams(f.kdf);
   return f;
 }
@@ -248,6 +277,28 @@ export class UnlockedVault {
     return this.#vk === null;
   }
 
+  /**
+   * Vuelve a pedir una forma de abrir antes de una operación sensible (exportar, compartir, pasar a otro
+   * dispositivo). Es correcta solo si desenvuelve exactamente la misma VK que está abierta.
+   */
+  async verifyCredentials(cred: Credentials, slotId?: string): Promise<boolean> {
+    const vk = this.#key();
+    for (const slot of this.#file.slots.filter((s) => s.kind === cred.kind && (!slotId || s.id === slotId))) {
+      const kek = await deriveKek(cred, fromBase64(slot.salt), this.#file.kdf, this.#argon2);
+      try {
+        const got = open(kek, { nonce: fromBase64(slot.nonce), ct: fromBase64(slot.wrapped) }, slotAad(this.#file.id, slot));
+        const ok = equalConstantTime(got, vk);
+        wipe(got);
+        if (ok) return true;
+      } catch {
+        // probar la siguiente ranura
+      } finally {
+        wipe(kek);
+      }
+    }
+    return false;
+  }
+
   #key(): Uint8Array {
     if (!this.#vk) throw new Error('La bóveda está bloqueada.');
     return this.#vk;
@@ -288,16 +339,18 @@ export class UnlockedVault {
   signedFile(): VaultFile {
     const id = this.identity();
     this.#file.seq = (this.#file.seq ?? 0) + 1;
+    this.#file.savedAt = now();
+    this.#file.sigVersion = 2;
     delete this.#file.signature;
     const s = sign(fileDigest(this.#file), id);
     this.#file.signature = { ed: toBase64(s.ed), dsa: toBase64(s.dsa) };
     return this.toFile();
   }
 
-  /** Si el archivo está firmado, la firma tiene que ser válida con la identidad de esta misma bóveda. */
+  /** La firma es obligatoria y tiene que ser válida con la identidad de esta misma bóveda. */
   verifySignature(): void {
     const f = this.#file;
-    if (!f.signature) return;
+    if (!f.signature || !f.identity) throw new UnsignedFileError();
     const pub = this.identity().pub;
     const unsigned = { ...f, signature: undefined };
     const ok = verify({ ed: fromBase64(f.signature.ed), dsa: fromBase64(f.signature.dsa) }, fileDigest(unsigned), pub);
@@ -370,6 +423,46 @@ export class UnlockedVault {
     await this.addSlot({ kind: 'recovery', entropy: fresh.entropy }, 'Kit de emergencia');
     this.#file.slots = this.#file.slots.filter((s) => !old.includes(s.id));
     return fresh;
+  }
+
+  /**
+   * "Recifrar todo": nueva clave de bóveda (VK). Sirve cuando se perdió una llave o un pendrive, o si se sospecha
+   * que alguien vio la VK: las copias viejas del archivo siguen abriendo con lo de antes, pero todo lo que se guarde
+   * desde ahora queda fuera de su alcance.
+   *
+   * Hace falta la forma de abrir principal (para crear su ranura nueva). El kit de emergencia se reemplaza por uno
+   * nuevo y las llaves FIDO2 se quitan: hay que volver a registrarlas, porque solo la llave física puede envolver la
+   * VK nueva. La identidad post-cuántica (y su huella) se conserva.
+   */
+  async rekey(main: Extract<Credentials, { kind: 'passphrase' | 'passphrase+keyfile' }>): Promise<{ words: string; entropy: Uint8Array }> {
+    const oldVk = this.#key();
+    if (!(await this.verifyCredentials(main))) throw new WrongCredentialsError();
+    const id = this.identity();
+    const entries = this.list();
+    const seedSealed = this.#file.identity!;
+    const seed = open(oldVk, { nonce: fromBase64(seedSealed.nonce), ct: fromBase64(seedSealed.sealedSeed) }, identityAad(this.#file.id));
+    const newVk = randomBytes(32);
+    const recovery = newRecoveryCode();
+    const kdf = this.#file.kdf;
+    const label = main.kind === 'passphrase+keyfile' ? 'Frase + pendrive' : 'Solo frase';
+    const slots = [
+      await makeSlot(this.#file.id, newVk, main, label, kdf, this.#argon2),
+      await makeSlot(this.#file.id, newVk, { kind: 'recovery', entropy: recovery.entropy }, 'Kit de emergencia', kdf, this.#argon2),
+    ];
+    // A partir de acá no hay más operaciones que puedan fallar a mitad de camino: se arma todo y se reemplaza junto.
+    const sealedSeed = seal(newVk, seed, identityAad(this.#file.id));
+    wipe(seed);
+    this.#vk = newVk;
+    const records = entries.map((e) => {
+      const rev = (this.#file.entries.find((r) => r.id === e.id)?.rev ?? 0) + 1;
+      return this.#write(e, rev);
+    });
+    this.#file.slots = slots;
+    this.#file.entries = records;
+    this.#file.identity = { ...seedSealed, nonce: toBase64(sealedSeed.nonce), sealedSeed: toBase64(sealedSeed.ct) };
+    wipe(oldVk);
+    this.#identity = id;
+    return recovery;
   }
 
   /** @internal Ver exportKeyForSession. */

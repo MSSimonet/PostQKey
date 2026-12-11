@@ -35,10 +35,15 @@ try {
   const page = ctx.pages()[0] ?? (await ctx.newPage());
   await page.goto('http://localhost:4177/');
   await page.getByRole('button', { name: 'Crear mi bóveda' }).click();
-  const phrase = (await page.locator('.phrase').textContent()).trim();
+  let phrase = (await page.locator('.phrase').textContent()).trim();
   await page.getByLabel('Ya la anoté en papel').check();
   await page.getByRole('button', { name: 'Seguir' }).click();
   await page.getByRole('button', { name: /No tengo pendrive/ }).click();
+  // sin pendrive la frase pasa a 8 palabras: hay que anotar la nueva
+  phrase = (await page.locator('.phrase').textContent()).trim();
+  assert.equal(phrase.split(' ').length, 8, 'sin pendrive, 8 palabras');
+  await page.getByLabel('Ya la anoté en papel').check();
+  await page.getByRole('button', { name: 'Seguir' }).click();
   await page.getByLabel('Tu frase').fill(phrase);
   await page.getByRole('button', { name: 'Crear mi bóveda' }).click();
   await page.getByLabel('Ya lo imprimí o lo anoté').check({ timeout: 60_000 });
@@ -55,7 +60,9 @@ try {
     await page.getByRole('button', { name: 'Guardar' }).click();
   }
   await page.getByText('Más opciones').click();
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Descargar copia cifrada' }).click()]);
+  await page.getByRole('button', { name: 'Descargar copia cifrada' }).click();
+  await page.getByLabel('Tu frase secreta').fill(phrase);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Confirmar', exact: true }).click()]);
   const copy = path.join(tmp, 'copia.json');
   await dl.saveAs(copy);
 
@@ -105,6 +112,17 @@ try {
   await popup.reload();
   await popup.getByText('La firma del archivo no coincide: alguien lo modificó.').waitFor({ timeout: 15_000 });
   console.log('✓ una copia alterada se detecta y no se usa');
+
+  // 6. Quitar la firma tampoco sirve: un archivo sin firma se rechaza
+  await opts.evaluate(async () => {
+    const { vault } = await chrome.storage.local.get('vault');
+    vault.seq -= 5;
+    delete vault.signature;
+    await chrome.storage.local.set({ vault });
+  });
+  await popup.reload();
+  await popup.getByText(/Este archivo no tiene firma/).waitFor({ timeout: 15_000 });
+  console.log('✓ una copia sin firma se rechaza');
 } catch (e) {
   failed = true;
   console.error('✗', e);

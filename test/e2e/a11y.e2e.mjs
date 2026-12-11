@@ -40,11 +40,16 @@ try {
 
     await page.getByRole('button', { name: 'Crear mi bóveda' }).click();
     await audit(page, s('crear: frase'));
-    const phrase = (await page.locator('.phrase').textContent()).trim();
+    let phrase = (await page.locator('.phrase').textContent()).trim();
     await page.getByLabel('Ya la anoté en papel').check();
     await page.getByRole('button', { name: 'Seguir' }).click();
     await audit(page, s('crear: pendrive'));
     await page.getByRole('button', { name: /No tengo pendrive/ }).click();
+    // sin pendrive la frase pasa a 8 palabras: hay que anotar la nueva
+    phrase = (await page.locator('.phrase').textContent()).trim();
+    assert.equal(phrase.split(' ').length, 8, 'sin pendrive, 8 palabras');
+    await page.getByLabel('Ya la anoté en papel').check();
+    await page.getByRole('button', { name: 'Seguir' }).click();
     await page.getByLabel('Tu frase').fill(phrase);
     await audit(page, s('crear: confirmar frase'));
     await page.getByRole('button', { name: 'Crear mi bóveda' }).click();

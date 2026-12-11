@@ -6,12 +6,29 @@ import { type UnlockedVault, fidoKeys, parseKeyfile, unlockVault } from '../vaul
 import { evaluatePrf } from '../vault/fido';
 import { wipe } from '../crypto/bytes';
 import type { VaultFile } from '../vault/types';
-import { ErrorBox, Field, Screen } from './kit';
+import { lastSeenSeq } from '../vault/storage';
+import { ErrorBox, Field, Screen, download } from './kit';
 
 export function Unlock({ file, onOpen, onReset }: { file: VaultFile; onOpen: (v: UnlockedVault) => void; onReset: () => void }) {
   const needsKeyfile = file.slots.some((s) => s.kind === 'passphrase+keyfile');
   const keys = fidoKeys(file);
-  const [mode, setMode] = useState<'normal' | 'recovery'>('normal');
+  const [mode, setMode] = useState<'normal' | 'recovery' | 'reset'>('normal');
+  const [confirmText, setConfirmText] = useState('');
+  const seq = file.seq ?? 0;
+  const older = seq < lastSeenSeq(file.id);
+  const copyInfo = (
+    <>
+      <p className="hint" data-testid="copy-info">
+        Copia número {seq}
+        {file.savedAt ? `, guardada el ${new Date(file.savedAt).toLocaleString('es-AR', { dateStyle: 'long', timeStyle: 'short' })}` : ''}.
+      </p>
+      {older && (
+        <p className="warning" role="alert">
+          Esta copia es más vieja que la última que abriste en este dispositivo. Puede faltarte lo que guardaste después.
+        </p>
+      )}
+    </>
+  );
   const [phrase, setPhrase] = useState('');
   const [keyfile, setKeyfile] = useState<Uint8Array | null>(null);
   const [recovery, setRecovery] = useState('');
@@ -28,6 +45,29 @@ export function Unlock({ file, onOpen, onReset }: { file: VaultFile; onOpen: (v:
     } finally {
       setBusy(false);
     }
+  }
+
+  if (mode === 'reset') {
+    // Borrar es irreversible: si es la única copia, se pierden todas las contraseñas. Antes era un solo toque.
+    return (
+      <Screen
+        title="Borrar la bóveda de este dispositivo"
+        onBack={() => setMode('normal')}
+        help={<p>Esto borra la bóveda guardada en este dispositivo. Si no tenés otra copia, tus contraseñas se pierden para siempre. Antes de borrar, descargá una copia cifrada.</p>}
+      >
+        <p className="warning">Si esta es tu única copia, vas a perder todas tus contraseñas. No hay forma de recuperarlas.</p>
+        <button
+          className="primary"
+          onClick={() => download(`postqkey-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(file, null, 2), 'application/json')}
+        >
+          Descargar una copia cifrada primero
+        </button>
+        <Field label='Para borrar, escribí BORRAR' value={confirmText} onChange={setConfirmText} autoComplete="off" />
+        <button className="danger-button" disabled={confirmText.trim().toUpperCase() !== 'BORRAR'} onClick={onReset}>
+          Borrar la bóveda de este dispositivo
+        </button>
+      </Screen>
+    );
   }
 
   if (mode === 'recovery') {
@@ -63,11 +103,12 @@ export function Unlock({ file, onOpen, onReset }: { file: VaultFile; onOpen: (v:
       title="Abrir mi bóveda"
       help={
         <p>
-          {keys.length > 0 ? 'Conectá tu llave de seguridad y tocá "Abrir con mi llave". También podés usar tu frase. ' : ''}Escribí tu frase de 6 palabras{needsKeyfile ? ', conectá el pendrive y elegí el archivo postqkey.key' : ''}. Si perdiste algo, usá el kit
+          {keys.length > 0 ? 'Conectá tu llave de seguridad y tocá "Abrir con mi llave". También podés usar tu frase. ' : ''}Escribí tu frase{needsKeyfile ? ', conectá el pendrive y elegí el archivo postqkey.key' : ''}. Si perdiste algo, usá el kit
           de emergencia.
         </p>
       }
     >
+      {copyInfo}
       {keys.length > 0 && (
         <>
           <button
@@ -137,7 +178,7 @@ export function Unlock({ file, onOpen, onReset }: { file: VaultFile; onOpen: (v:
       <button className="link" onClick={() => setMode('recovery')}>
         Perdí la frase o el pendrive
       </button>
-      <button className="link danger" onClick={onReset}>
+      <button className="link danger" onClick={() => setMode('reset')}>
         Empezar de cero en este dispositivo
       </button>
     </Screen>

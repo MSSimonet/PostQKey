@@ -23,10 +23,15 @@ try {
 
   await page.goto(url);
   await page.getByRole('button', { name: 'Crear mi bóveda' }).click();
-  const phrase = (await page.locator('.phrase').textContent()).trim();
+  let phrase = (await page.locator('.phrase').textContent()).trim();
   await page.getByLabel('Ya la anoté en papel').check();
   await page.getByRole('button', { name: 'Seguir' }).click();
   await page.getByRole('button', { name: /No tengo pendrive/ }).click();
+  // sin pendrive la frase pasa a 8 palabras: hay que anotar la nueva
+  phrase = (await page.locator('.phrase').textContent()).trim();
+  assert.equal(phrase.split(' ').length, 8, 'sin pendrive, 8 palabras');
+  await page.getByLabel('Ya la anoté en papel').check();
+  await page.getByRole('button', { name: 'Seguir' }).click();
   await page.getByLabel('Tu frase').fill(phrase);
   await page.getByRole('button', { name: 'Crear mi bóveda' }).click();
   await page.getByLabel('Ya lo imprimí o lo anoté').check({ timeout: 60_000 });
@@ -63,6 +68,27 @@ try {
   await page.getByRole('button', { name: 'Abrir', exact: true }).click();
   await page.getByRole('heading', { name: 'Mis cuentas' }).waitFor({ timeout: 30_000 });
   console.log('✓ la frase sigue abriendo la bóveda');
+
+  // Recifrar todo: kit nuevo, la llave se quita y la frase sigue abriendo
+  await page.getByText('Más opciones').click();
+  await page.getByRole('button', { name: 'Llaves de seguridad y formas de abrir' }).click();
+  await page.getByRole('button', { name: 'Recifrar todo' }).click();
+  await page.getByLabel('Tu frase secreta').fill(phrase);
+  await page.getByLabel('Entiendo que el kit de emergencia anterior deja de servir').check();
+  await page.getByRole('button', { name: 'Recifrar todo' }).click();
+  await page.getByRole('heading', { name: 'Tu kit de emergencia' }).waitFor({ timeout: 60_000 });
+  assert.equal(await page.locator('ol.words li').count(), 24);
+  await page.getByLabel('Ya lo imprimí o lo anoté').check();
+  await page.getByRole('button', { name: 'Entrar a mi bóveda' }).click();
+  await page.getByRole('heading', { name: 'Formas de abrir la bóveda' }).waitFor();
+  assert.equal(await page.getByText('YubiKey azul', { exact: true }).count(), 0, 'la llave se quitó');
+  await page.getByRole('button', { name: /Volver/ }).click();
+  await page.getByRole('button', { name: 'Cerrar la bóveda' }).click();
+  assert.equal(await page.getByRole('button', { name: 'Abrir con mi llave' }).count(), 0);
+  await page.getByLabel('Tu frase secreta').fill(phrase);
+  await page.getByRole('button', { name: 'Abrir', exact: true }).click();
+  await page.getByRole('heading', { name: 'Mis cuentas' }).waitFor({ timeout: 30_000 });
+  console.log('✓ recifrar todo: kit nuevo, llave quitada y la frase sigue abriendo');
   assert.deepEqual(errors, []);
 } catch (e) {
   failed = true;

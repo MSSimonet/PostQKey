@@ -14,7 +14,14 @@ export async function getVaultFile(): Promise<VaultFile | undefined> {
 }
 
 export async function setVaultFile(f: VaultFile): Promise<void> {
-  await chrome.storage.local.set({ vault: f });
+  const seen = await lastSeenSeq(f.id);
+  await chrome.storage.local.set({ vault: f, [`seq:${f.id}`]: Math.max(seen, f.seq ?? 0) });
+}
+
+/** Último contador cargado en este navegador para esa bóveda: una copia más vieja se avisa antes de reemplazarla. */
+export async function lastSeenSeq(vaultId: string): Promise<number> {
+  const key = `seq:${vaultId}`;
+  return Number((await chrome.storage.local.get(key))[key] ?? 0);
 }
 
 export async function getSessionKey(): Promise<Uint8Array | null> {
@@ -45,6 +52,8 @@ export function sameSite(entryUrl: string, tabUrl: string): boolean {
     if (!secure || !entryUrl) return false;
     const entry = new URL(entryUrl.includes('://') ? entryUrl : `https://${entryUrl}`);
     const strip = (h: string) => h.toLowerCase().replace(/^www\./, '');
+    // El puerto también cuenta (otro puerto es otro servicio), salvo en localhost para las pruebas.
+    if (tab.hostname !== 'localhost' && entry.port !== tab.port) return false;
     return strip(entry.hostname) === strip(tab.hostname);
   } catch {
     return false;

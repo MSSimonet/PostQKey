@@ -31,13 +31,15 @@ Cada entrada es un JSON cifrado con `XChaCha20-Poly1305(VK, nonce aleatorio de 2
 | Argon2id | ≥ 64 MiB, ≥ 3 pasadas, p = 1; la memoria se calibra hasta ~1 s | RFC 9106, OWASP Password Storage |
 | HKDF | SHA-256, 32 bytes | RFC 5869 |
 | AEAD | XChaCha20-Poly1305, nonce de 192 bits | draft-irtf-cfrg-xchacha |
-| Frase | 6 palabras al azar de la lista BIP-39 en español (66 bits) | |
+| Frase | 6 palabras al azar de la lista BIP-39 en español (66 bits) con pendrive; 8 (88 bits) sin pendrive | |
 | Código de recuperación | BIP-39 de 24 palabras (256 bits + checksum) | BIP-39 |
 | Shamir | GF(2^8), polinomio 0x11B, 2 de 3 por defecto | Shamir 1979 |
 
 ## Vectores de prueba
 
-`test/vectors.test.ts` verifica HKDF (RFC 5869 caso 1), Argon2id (RFC 9106 §5.3, y la implementación WASM contra la de referencia) y XChaCha20-Poly1305 (draft-irtf-cfrg-xchacha A.3.1).
+`test/vectors.test.ts` verifica HKDF (RFC 5869 caso 1), Argon2id (RFC 9106 §5.3, y la implementación WASM contra la de referencia) y XChaCha20-Poly1305 (draft-irtf-cfrg-xchacha A.3.1). `test/official-vectors.test.ts` agrega los vectores del borrador de X-Wing y todos los casos de Wycheproof para ML-KEM-768, ML-DSA-65, Ed25519, X25519 y XChaCha20-Poly1305 ([fuentes](../test/vectors/README.md)).
+
+Ed25519 se verifica en modo estricto (RFC 8032 §5.1.7, no ZIP-215): una firma con R o clave pública no canónica se rechaza.
 
 ## Post-cuántica
 
@@ -49,11 +51,13 @@ Cada entrada es un JSON cifrado con `XChaCha20-Poly1305(VK, nonce aleatorio de 2
 | Firmar (clásica) | Ed25519 | 32 bytes |
 | Firmar (post-cuántica) | ML-DSA-65 (FIPS 204), contexto `postqkey/v1/sig` | 1952 bytes |
 
-La huella es `SHA-256("postqkey/v1/fingerprint" ‖ kem ‖ ed ‖ dsa)`, mostrada como 6 palabras (66 bits) para verificarla por teléfono.
+La huella es `SHA-256("postqkey/v1/fingerprint" ‖ kem ‖ ed ‖ dsa)`, mostrada como 12 palabras (132 bits) para verificarla por teléfono. Con 6 palabras, variar los 32 bytes de X25519 permitía buscar una tarjeta falsa con la misma huella en unas 2^66 operaciones.
 
-**Compartir cuentas.** `X-Wing.encapsulate(clave del destinatario)` → secreto compartido → `HKDF(secreto, sal = texto cifrado KEM, "postqkey/v1/share-key")` → XChaCha20-Poly1305 con AAD = remitente, destinatario y fecha. El paquete completo se firma con Ed25519 **y** ML-DSA-65; quien recibe verifica las dos antes de descifrar. Para leerlo hay que romper ML-KEM y X25519 a la vez.
+**Compartir cuentas.** `X-Wing.encapsulate(clave del destinatario)` → secreto compartido → `HKDF(secreto, sal = texto cifrado KEM, "postqkey/v1/share-key")` → XChaCha20-Poly1305 con AAD = huella y nombre del remitente, destinatario y fecha (formato de paquete 2). El paquete completo se firma con Ed25519 **y** ML-DSA-65; quien recibe verifica las dos antes de descifrar. Para leerlo hay que romper ML-KEM y X25519 a la vez.
 
-**Archivo firmado.** Cada guardado sube `seq` y firma `SHA-256(id, seq, kdf, ranuras, entradas, claves públicas)`. Al abrir, la app deriva la identidad desde la semilla cifrada, comprueba que coincide con las claves públicas del archivo y verifica la firma. Cada dispositivo recuerda el `seq` más alto visto y avisa si se importa una copia más vieja.
+**Archivo firmado.** Cada guardado sube `seq` y firma `SHA-256(id, seq, kdf, ranuras, entradas, claves públicas)`. Al abrir, la app deriva la identidad desde la semilla cifrada, comprueba que coincide con las claves públicas del archivo y verifica la firma. Un archivo sin firma se rechaza siempre. Desde el formato de firma 2 el resumen incluye también formato, versión, `createdAt` y `savedAt`.
+
+**Recifrar todo.** Genera una VK nueva, vuelve a cifrar entradas y semilla de identidad, crea la ranura principal y un kit de emergencia nuevos y quita las ranuras FIDO2 (solo la llave física puede envolver la VK nueva). La identidad y su huella no cambian. Cada dispositivo (y la extensión) recuerda el `seq` más alto visto y avisa si se importa una copia más vieja.
 
 ## Pasar la bóveda a otro dispositivo (QR)
 

@@ -9,7 +9,7 @@ import { type Argon2Fn, createVault, unlockWithRecoveryWords } from '../src/vaul
 const fastArgon2: Argon2Fn = async (pw, salt) => nobleArgon2id(pw, salt, { t: 1, m: 64, p: 1, dkLen: 32 });
 
 async function sampleVault(n = 20) {
-  const created = await createVault({ passphrase: 'uno dos tres cuatro cinco seis', kdf: ARGON2_FLOOR, argon2: fastArgon2 });
+  const created = await createVault({ passphrase: 'uno dos tres cuatro cinco seis siete ocho', kdf: ARGON2_FLOOR, argon2: fastArgon2 });
   for (let i = 0; i < n; i++) {
     created.vault.add({ title: `Cuenta ${i}`, username: `usuario${i}@ejemplo.com`, password: `Clave-${i}-xyz!`, url: `sitio${i}.com`, notes: '', tier: 'guided', usesPasskey: false });
   }

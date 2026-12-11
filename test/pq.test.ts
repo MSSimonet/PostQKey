@@ -19,8 +19,8 @@ describe('identidad híbrida', () => {
     expect(a.pub.ed).toHaveLength(32);
     expect(a.pub.dsa).toHaveLength(1952); // ML-DSA-65 (FIPS 204)
   });
-  it('la huella son 6 palabras estables', () => {
-    expect(fingerprintWords(alice.pub).split(' ')).toHaveLength(6);
+  it('la huella son 12 palabras estables (132 bits)', () => {
+    expect(fingerprintWords(alice.pub).split(' ')).toHaveLength(12);
     expect(fingerprintWords(alice.pub)).toBe(fingerprintWords(alice.pub));
     expect(fingerprintWords(alice.pub)).not.toBe(fingerprintWords(bob.pub));
   });
@@ -99,7 +99,7 @@ describe('compartir cuentas', () => {
 
 describe('archivo de bóveda firmado', () => {
   it('el contador sube y la firma se verifica al abrir', async () => {
-    const { vault, recoveryWords } = await createVault({ passphrase: 'uno dos tres cuatro cinco seis', kdf: ARGON2_FLOOR, argon2: fastArgon2 });
+    const { vault, recoveryWords } = await createVault({ passphrase: 'uno dos tres cuatro cinco seis siete ocho', kdf: ARGON2_FLOOR, argon2: fastArgon2 });
     const f1 = vault.signedFile();
     vault.add({ title: 'A', username: '', password: 'x', url: '', notes: '', tier: 'guided', usesPasskey: false });
     const f2 = vault.signedFile();
@@ -107,21 +107,21 @@ describe('archivo de bóveda firmado', () => {
     expect((await unlockWithRecoveryWords(f2, recoveryWords, fastArgon2)).id).toBe(f2.id);
   });
   it('detecta un contador falsificado (copia vieja disfrazada de nueva)', async () => {
-    const { vault, recoveryWords } = await createVault({ passphrase: 'uno dos tres cuatro cinco seis', kdf: ARGON2_FLOOR, argon2: fastArgon2 });
+    const { vault, recoveryWords } = await createVault({ passphrase: 'uno dos tres cuatro cinco seis siete ocho', kdf: ARGON2_FLOOR, argon2: fastArgon2 });
     const f = vault.signedFile();
     await expect(unlockWithRecoveryWords({ ...f, seq: 99 }, recoveryWords, fastArgon2)).rejects.toBeInstanceOf(TamperedFileError);
   });
   it('detecta una identidad reemplazada', async () => {
-    const { vault, recoveryWords } = await createVault({ passphrase: 'uno dos tres cuatro cinco seis', kdf: ARGON2_FLOOR, argon2: fastArgon2 });
+    const { vault, recoveryWords } = await createVault({ passphrase: 'uno dos tres cuatro cinco seis siete ocho', kdf: ARGON2_FLOOR, argon2: fastArgon2 });
     const f = vault.signedFile();
-    const other = (await createVault({ passphrase: 'uno dos tres cuatro cinco seis', kdf: ARGON2_FLOOR, argon2: fastArgon2 })).vault.signedFile();
+    const other = (await createVault({ passphrase: 'uno dos tres cuatro cinco seis siete ocho', kdf: ARGON2_FLOOR, argon2: fastArgon2 })).vault.signedFile();
     await expect(unlockWithRecoveryWords({ ...f, identity: other.identity }, recoveryWords, fastArgon2)).rejects.toThrow();
   });
 });
 
 describe('firma independiente del orden de las claves', () => {
   it('un archivo con las claves JSON reordenadas sigue verificando', async () => {
-    const { vault, recoveryWords } = await createVault({ passphrase: 'uno dos tres cuatro cinco seis', kdf: ARGON2_FLOOR, argon2: fastArgon2 });
+    const { vault, recoveryWords } = await createVault({ passphrase: 'uno dos tres cuatro cinco seis siete ocho', kdf: ARGON2_FLOOR, argon2: fastArgon2 });
     vault.add({ title: 'A', username: 'u', password: 'p', url: 'a.com', notes: '', tier: 'guided', usesPasskey: false });
     const f = vault.signedFile();
     const sortDeep = (v: unknown): unknown =>

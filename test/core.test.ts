@@ -5,7 +5,7 @@ import { randomBytes, utf8 } from '../src/crypto/bytes';
 import { combine, decodeShare, encodeShare, split } from '../src/crypto/shamir';
 import { generatePassphrase, newRecoveryCode, normalizePhrase, recoveryCodeToEntropy } from '../src/crypto/words';
 import {
-  type Argon2Fn, WrongCredentialsError, createVault, newKeyfile, parseKeyfile, unlockVault, unlockWithRecoveryWords,
+  type Argon2Fn, TamperedFileError, WrongCredentialsError, createVault, newKeyfile, parseKeyfile, unlockVault, unlockWithRecoveryWords,
 } from '../src/vault/vault';
 import { ARGON2_FLOOR } from '../src/crypto/kdf';
 
@@ -75,16 +75,16 @@ describe('Palabras', () => {
 });
 
 describe('Bóveda', () => {
-  const passphrase = 'ábaco cometa nube faro trigo luna';
+  const passphrase = 'ábaco cometa nube faro trigo luna mar sol';
   const kdf = ARGON2_FLOOR;
 
   it('se abre con frase + pendrive y no con la frase sola', async () => {
     const kf = newKeyfile();
     const { vault } = await createVault({ passphrase, keyfile: kf.bytes, kdf, argon2: fastArgon2 });
     vault.add({ title: 'Booking', username: 'yo', password: 'vieja', url: 'https://booking.com', notes: '', tier: 'guided', usesPasskey: false });
-    const file = vault.toFile();
+    const file = vault.signedFile();
 
-    const reopened = await unlockVault(file, { kind: 'passphrase+keyfile', passphrase: 'ABACO cometa nube faro trigo luna', keyfile: parseKeyfile(kf.text) }, fastArgon2);
+    const reopened = await unlockVault(file, { kind: 'passphrase+keyfile', passphrase: 'ABACO cometa nube faro trigo luna mar sol', keyfile: parseKeyfile(kf.text) }, fastArgon2);
     expect(reopened.list()[0]!.password).toBe('vieja');
 
     await expect(unlockVault(file, { kind: 'passphrase', passphrase }, fastArgon2)).rejects.toBeInstanceOf(WrongCredentialsError);
@@ -124,29 +124,30 @@ describe('Bóveda', () => {
     const { vault, recoveryWords } = await createVault({ passphrase, kdf, argon2: fastArgon2 });
     vault.add({ title: 'A', username: '', password: 'a', url: '', notes: '', tier: 'guided', usesPasskey: false });
     vault.add({ title: 'B', username: '', password: 'b', url: '', notes: '', tier: 'guided', usesPasskey: false });
-    const file = vault.toFile();
+    const file = vault.signedFile();
     const [ea, eb] = file.entries;
     file.entries[0] = { ...ea!, nonce: eb!.nonce, ct: eb!.ct };
-    const reopened = await unlockWithRecoveryWords(file, recoveryWords, fastArgon2);
-    expect(() => reopened.list()).toThrow();
+    await expect(unlockWithRecoveryWords(file, recoveryWords, fastArgon2)).rejects.toBeInstanceOf(TamperedFileError);
   });
 
   it('detecta una versión vieja de una entrada (reversión)', async () => {
     const { vault, recoveryWords } = await createVault({ passphrase, kdf, argon2: fastArgon2 });
     const e = vault.add({ title: 'A', username: '', password: 'a1', url: '', notes: '', tier: 'guided', usesPasskey: false });
-    const old = vault.toFile().entries[0]!;
+    const old = vault.signedFile().entries[0]!;
     vault.update(e.id, { password: 'a2' });
-    const file = vault.toFile();
+    const file = vault.signedFile();
     file.entries[0] = { ...old, rev: file.entries[0]!.rev };
-    const reopened = await unlockWithRecoveryWords(file, recoveryWords, fastArgon2);
-    expect(() => reopened.list()).toThrow();
+    await expect(unlockWithRecoveryWords(file, recoveryWords, fastArgon2)).rejects.toBeInstanceOf(TamperedFileError);
+    // Y la versión vieja completa de la entrada (con su rev original) tampoco pasa: la firma cubre todo.
+    file.entries[0] = old;
+    await expect(unlockWithRecoveryWords(file, recoveryWords, fastArgon2)).rejects.toBeInstanceOf(TamperedFileError);
   });
 
   it('una ranura FIDO2 (PRF) agregada después abre la misma bóveda', async () => {
     const { vault } = await createVault({ passphrase, kdf, argon2: fastArgon2 });
     const prf = randomBytes(32);
     await vault.addSlot({ kind: 'fido2-prf', prfOutput: prf }, 'YubiKey');
-    const file = vault.toFile();
+    const file = vault.signedFile();
     expect((await unlockVault(file, { kind: 'fido2-prf', prfOutput: prf }, fastArgon2)).id).toBe(file.id);
   });
 

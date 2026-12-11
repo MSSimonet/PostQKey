@@ -53,7 +53,7 @@ En la extensión, la VK vive en `chrome.storage.session` (memoria, solo contexto
 | Cifrado por entrada con AAD (id + revisión) | Impide mover entradas entre bóvedas o volver una a una versión anterior. |
 | Argon2id con piso de 64 MiB | Un archivo manipulado no puede bajar los parámetros para facilitar la fuerza bruta. |
 | Híbrido clásico + post-cuántico | Si uno de los dos algoritmos cae, el otro sigue protegiendo. |
-| Bibliotecas `@noble` | Auditadas, sin dependencias, en TypeScript puro. |
+| Bibliotecas `@noble` | Sin dependencias, en TypeScript puro. curves, ciphers y hashes tienen auditorías independientes; post-quantum todavía no (ver [AUDITORIA-INTERNA.md](AUDITORIA-INTERNA.md)). |
 | `vite-plugin-pwa` descartado | Traía dependencias con vulnerabilidades; el service worker propio tiene 24 líneas. |
 | CSP solo en la build | El servidor de desarrollo inyecta estilos en línea; la build sale con `script-src 'self'`. |
 
@@ -62,5 +62,7 @@ En la extensión, la VK vive en `chrome.storage.session` (memoria, solo contexto
 | Tipo | Qué cubre | Dónde |
 | --- | --- | --- |
 | Vectores oficiales | HKDF (RFC 5869), Argon2id (RFC 9106), XChaCha20-Poly1305 | `test/vectors.test.ts` |
+| Vectores X-Wing y Wycheproof | X-Wing, ML-KEM-768, ML-DSA-65, Ed25519, X25519, XChaCha20-Poly1305 | `test/official-vectors.test.ts` |
+| Negativas y de propiedades | Firma obligatoria, manipulación campo por campo, Shamir, compartir, QR, extensión | `test/audit.test.ts` |
 | Unitarias | Bóveda, ranuras, manipulación, riesgo, Shamir, post-cuántica, QR | `test/*.test.ts` |
 | Punta a punta | FIDO2 virtual, compartir, QR entre dispositivos, extensión, accesibilidad | `test/e2e/*.e2e.mjs` |

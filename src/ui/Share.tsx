@@ -22,6 +22,7 @@ export function Share(props: { vault: UnlockedVault; entries: Entry[]; onImport:
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [received, setReceived] = useState<{ from: ContactCard; entries: SharedEntry[] } | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [senderOk, setSenderOk] = useState(false);
   const me = props.vault.identity();
   const myWords = fingerprintWords(me.pub);
   const back = () => {
@@ -37,7 +38,7 @@ export function Share(props: { vault: UnlockedVault; entries: Entry[]; onImport:
   const help = (
     <>
       <p>Para compartir una cuenta con alguien de confianza, esa persona te manda su tarjeta de contacto (un archivo). Vos le mandás un paquete cifrado que solo ella puede abrir.</p>
-      <p>Antes de mandar, llamala y confirmen que las 6 palabras de su tarjeta coinciden. Así sabés que el archivo es de ella y no de un impostor.</p>
+      <p>Antes de mandar, llamala y confirmen que las 12 palabras de su tarjeta coinciden. Así sabés que el archivo es de ella y no de un impostor.</p>
     </>
   );
 
@@ -46,7 +47,7 @@ export function Share(props: { vault: UnlockedVault; entries: Entry[]; onImport:
       <Screen title="Mi tarjeta de contacto" onBack={back} help={help}>
         <p>Mandale este archivo a quien quiera compartirte cuentas. No tiene nada secreto.</p>
         <Field label="Tu nombre" value={name} onChange={saveName} />
-        <p>Tus 6 palabras de verificación:</p>
+        <p>Tus 12 palabras de verificación:</p>
         <p className="phrase">{myWords}</p>
         <button className="primary" disabled={!name.trim()} onClick={() => download('postqkey-contacto.json', JSON.stringify(contactCard(me, name.trim()), null, 2), 'application/json')}>
           Descargar mi tarjeta
@@ -80,7 +81,7 @@ export function Share(props: { vault: UnlockedVault; entries: Entry[]; onImport:
         {recipient && (
           <>
             <p>
-              2. Llamá a <b>{recipient.name || 'esa persona'}</b> y pedile que te lea sus 6 palabras. Tienen que ser exactamente estas:
+              2. Llamá a <b>{recipient.name || 'esa persona'}</b> y pedile que te lea sus 12 palabras. Tienen que ser exactamente estas:
             </p>
             <p className="phrase">{words}</p>
             <label className="check">
@@ -144,6 +145,7 @@ export function Share(props: { vault: UnlockedVault; entries: Entry[]; onImport:
             onChange={async (e) => {
               setError(null);
               setReceived(null);
+              setSenderOk(false);
               try {
                 const r = openShare(me, await readJson(e.target));
                 setReceived({ from: r.from, entries: r.entries });
@@ -156,10 +158,14 @@ export function Share(props: { vault: UnlockedVault; entries: Entry[]; onImport:
         {received && (
           <>
             <p>
-              Firmado por <b>{received.from.name || 'alguien'}</b>. Sus palabras de verificación son:
+              Dice venir de <b>{received.from.name || 'alguien'}</b>. Cualquiera puede poner un nombre: lo que prueba quién es son sus 12 palabras de
+              verificación:
             </p>
             <p className="phrase">{contactWords(received.from)}</p>
-            <p className="hint">Si no coinciden con las que te dio esa persona, no lo guardes.</p>
+            <label className="check">
+              <input type="checkbox" checked={senderOk} onChange={(e) => setSenderOk(e.target.checked)} />
+              Llamé a esa persona y me leyó estas mismas palabras
+            </label>
             <ul>
               {received.entries.map((e, i) => (
                 <li key={i}>{e.title}</li>
@@ -167,7 +173,7 @@ export function Share(props: { vault: UnlockedVault; entries: Entry[]; onImport:
             </ul>
             <button
               className="primary"
-              disabled={!!done}
+              disabled={!!done || !senderOk}
               onClick={async () => {
                 await props.onImport(received.entries, received.from.name);
                 setDone(`Se guardaron ${received.entries.length} cuenta(s) en tu bóveda.`);

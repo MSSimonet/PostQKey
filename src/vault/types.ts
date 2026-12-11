@@ -36,6 +36,10 @@ export interface VaultFile {
   identity?: { kem: string; ed: string; dsa: string; nonce: string; sealedSeed: string };
   /** Contador que sube en cada guardado; detecta copias viejas. */
   seq?: number;
+  /** Cuándo se guardó esta copia (ISO 8601). Firmado desde el formato de firma 2. */
+  savedAt?: string;
+  /** 2: la firma cubre también formato, versión, fechas. Sin este campo, formato de firma 1. */
+  sigVersion?: 2;
   /** Firma híbrida Ed25519 + ML-DSA-65 sobre el contenido y el contador. */
   signature?: { ed: string; dsa: string };
 }

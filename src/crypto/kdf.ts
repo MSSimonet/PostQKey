@@ -20,9 +20,19 @@ export interface Argon2Params {
 /** Piso del proyecto: 64 MiB y 3 pasadas, por encima de la recomendación mínima de OWASP (19 MiB, 2 pasadas). */
 export const ARGON2_FLOOR: Argon2Params = { memoryKiB: 64 * 1024, iterations: 3, parallelism: 1 };
 
+/**
+ * Techo: un archivo manipulado no puede pedir 4 GiB de memoria o millones de pasadas para colgar el dispositivo.
+ * Queda muy por encima de lo que elige la calibración (como mucho 256 MiB).
+ */
+export const ARGON2_CEILING: Argon2Params = { memoryKiB: 1024 * 1024, iterations: 16, parallelism: 4 };
+
 export function assertParams(p: Argon2Params): void {
-  if (p.memoryKiB < ARGON2_FLOOR.memoryKiB || p.iterations < ARGON2_FLOOR.iterations || p.parallelism < 1) {
+  const ints = [p?.memoryKiB, p?.iterations, p?.parallelism].every((n) => Number.isSafeInteger(n));
+  if (!ints || p.memoryKiB < ARGON2_FLOOR.memoryKiB || p.iterations < ARGON2_FLOOR.iterations || p.parallelism < 1) {
     throw new Error('parámetros de Argon2id por debajo del piso de seguridad');
+  }
+  if (p.memoryKiB > ARGON2_CEILING.memoryKiB || p.iterations > ARGON2_CEILING.iterations || p.parallelism > ARGON2_CEILING.parallelism) {
+    throw new Error('parámetros de Argon2id fuera de rango');
   }
 }
 

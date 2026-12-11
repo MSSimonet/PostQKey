@@ -16,6 +16,12 @@ import { hkdf } from './kdf';
 
 const SIG_CONTEXT = utf8('postqkey/v1/sig');
 
+/**
+ * Verificación Ed25519 estricta (RFC 8032, sección 5.1.7), no ZIP-215: rechaza codificaciones no canónicas de R
+ * y de la clave pública. @noble/curves es permisiva por defecto; Wycheproof (caso 151) lo detectó.
+ */
+export const ED25519_VERIFY_OPTS = { zip215: false } as const;
+
 export interface PublicIdentity {
   /** Clave pública X-Wing (1216 bytes). */
   kem: Uint8Array;
@@ -67,7 +73,7 @@ export function sign(msg: Uint8Array, id: Identity): HybridSignature {
 /** Las dos firmas tienen que ser válidas. Nunca lanza por firmas mal formadas: devuelve false. */
 export function verify(sig: HybridSignature, msg: Uint8Array, pub: Pick<PublicIdentity, 'ed' | 'dsa'>): boolean {
   try {
-    const okEd = ed25519.verify(sig.ed, concat(SIG_CONTEXT, msg), pub.ed);
+    const okEd = ed25519.verify(sig.ed, concat(SIG_CONTEXT, msg), pub.ed, ED25519_VERIFY_OPTS);
     const okDsa = ml_dsa65.verify(sig.dsa, msg, pub.dsa, { context: SIG_CONTEXT });
     return okEd && okDsa;
   } catch {
@@ -80,12 +86,18 @@ export function fingerprint(pub: PublicIdentity): Uint8Array {
   return sha256(concat(utf8('postqkey/v1/fingerprint'), pub.kem, pub.ed, pub.dsa));
 }
 
-/** Huella en 6 palabras (66 bits), para confirmarla por teléfono o en persona antes de compartir. */
+/**
+ * Huella en 12 palabras (132 bits), para confirmarla por teléfono o en persona antes de compartir.
+ * Con 6 palabras (66 bits) un atacante con muchos recursos podía fabricar una tarjeta con la misma huella
+ * variando la parte X25519 de su clave (unas 2^66 operaciones). Con 132 bits eso queda fuera de alcance.
+ */
+export const FINGERPRINT_WORDS = 12;
+
 export function fingerprintWords(pub: PublicIdentity): string {
   const fp = fingerprint(pub);
   let bits = '';
-  for (const b of fp.slice(0, 9)) bits += b.toString(2).padStart(8, '0');
-  return Array.from({ length: 6 }, (_, i) => wordlist[parseInt(bits.slice(i * 11, i * 11 + 11), 2)]!).join(' ');
+  for (const b of fp) bits += b.toString(2).padStart(8, '0');
+  return Array.from({ length: FINGERPRINT_WORDS }, (_, i) => wordlist[parseInt(bits.slice(i * 11, i * 11 + 11), 2)]!).join(' ');
 }
 
 /** Par X-Wing efímero, para una sola transferencia. */
