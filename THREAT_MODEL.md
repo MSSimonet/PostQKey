@@ -18,7 +18,10 @@ Cada forma de desbloqueo (ranura) deriva una clave que envuelve una copia de VK;
 | Roban el archivo de la bóveda (copia, nube, pendrive) | Todo cifrado; abrir requiere frase **y** archivo de llave del pendrive | Ninguno práctico con frase de 6 palabras generada por la app (66 bits) + llave (256 bits) |
 | Fuerza bruta sobre la frase | Argon2id con 64 MiB o más, calibrado por dispositivo; el archivo de llave suma 256 bits | Bajo en modo "solo frase"; nulo con pendrive |
 | Archivo manipulado con parámetros débiles | La app rechaza Argon2id por debajo del piso (64 MiB, 3 pasadas) | Ninguno |
-| Intercambio o reversión de entradas | AAD = id de bóveda + id de entrada + revisión | Se puede reemplazar el archivo entero por una copia vieja completa (ver "Fuera de alcance") |
+| Intercambio o reversión de entradas | AAD = id de bóveda + id de entrada + revisión | Ninguno |
+| Copia vieja del archivo completo | Archivo firmado (Ed25519 + ML-DSA-65) con contador; el dispositivo recuerda el más alto visto y avisa | Un dispositivo nuevo, que nunca vio la bóveda, no puede saber cuál es la última |
+| Impostor que manda su tarjeta en lugar de la de tu contacto | Huella de 6 palabras confirmada por teléfono antes de compartir | Bajo si se confirma de verdad |
+| Paquete compartido interceptado o alterado | X-Wing hacia la clave del destinatario + firma híbrida verificada antes de descifrar | Ninguno práctico |
 | Phishing de la frase | La frase solo se escribe en la app; passkeys y la llave FIDO2 están atadas al dominio | Medio mientras se use solo frase |
 | Copia del pendrive sin que lo sepas | La frase sigue siendo necesaria | Medio; se elimina con una llave FIDO2 |
 | Robo de la llave FIDO2 | La llave pide PIN o huella (`userVerification: required`); se puede quitar su ranura desde otro método | Bajo |
@@ -28,17 +31,16 @@ Cada forma de desbloqueo (ranura) deriva una clave que envuelve una copia de VK;
 | Malware en un teléfono sin parches | Bloqueo a los 2 minutos y al pasar a segundo plano; portapapeles que se borra a los 30 s | **Alto** mientras la bóveda está abierta |
 | Script inyectado en la página | CSP estricta (`script-src 'self'`), sin dependencias en tiempo de ejecución desde CDNs | Bajo |
 | Cadena de suministro (npm) | Pocas dependencias, `npm audit` en CI, Dependabot, SBOM y procedencia firmada en cada release | Bajo |
-| Computadora cuántica futura | Cifrado simétrico de 256 bits; intercambio híbrido X25519 + ML-KEM-768 en la fase 5 | Bajo |
+| Computadora cuántica futura ("guardar ahora, descifrar después") | Cifrado simétrico de 256 bits; compartir con X-Wing (ML-KEM-768 + X25519); firmas con ML-DSA-65 | Bajo |
 
 ## Fuera de alcance (por ahora)
 
 - **Dispositivo comprometido con la bóveda abierta.** Ninguna app de usuario puede defenderse de un sistema operativo hackeado. Recomendación: abrir cuentas críticas solo desde una computadora actualizada.
-- **Reversión del archivo completo.** Quien controle el almacenamiento puede devolver una copia vieja entera. La fase 5 agrega un registro firmado con contador monotónico.
 - **Ataques de canal lateral en JavaScript.** Se usan implementaciones auditadas, pero el navegador no garantiza tiempo constante ni borrado de memoria.
 - **Coacción.** Si alguien te obliga a abrir la bóveda, la criptografía no ayuda.
 
 ## Supuestos
 
 - El generador aleatorio del navegador (`crypto.getRandomValues`) es seguro.
-- @noble/ciphers, @noble/hashes, @scure/bip39 y hash-wasm son correctos (los tests los comparan contra vectores oficiales).
+- @noble/ciphers, @noble/hashes, @noble/curves, @noble/post-quantum, @scure/bip39 y hash-wasm son correctos (los tests los comparan contra vectores oficiales).
 - La persona usa la frase que generó la app, no una propia.

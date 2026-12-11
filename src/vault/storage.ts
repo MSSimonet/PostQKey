@@ -31,3 +31,9 @@ export const deleteVault = () => tx('readwrite', (s) => s.delete(KEY)).then(() =
 export async function requestPersistence(): Promise<boolean> {
   return (await navigator.storage?.persist?.()) ?? false;
 }
+
+/** Último contador visto por bóveda en este dispositivo, para avisar si se importa una copia más vieja. */
+export const lastSeenSeq = (vaultId: string): number => Number(localStorage.getItem(`postqkey:seq:${vaultId}`) ?? 0);
+export const rememberSeq = (vaultId: string, seq: number): void => {
+  if (seq > lastSeenSeq(vaultId)) localStorage.setItem(`postqkey:seq:${vaultId}`, String(seq));
+};

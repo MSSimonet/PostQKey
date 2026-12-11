@@ -10,6 +10,8 @@ import { concat, fromBase64, randomBytes, toBase64, utf8, wipe } from '../crypto
 import { type Argon2Params, ARGON2_FLOOR, INFO, argon2id as defaultArgon2, assertParams, hkdf } from '../crypto/kdf';
 import { normalizePhrase, newRecoveryCode, recoveryCodeToEntropy } from '../crypto/words';
 import type { Entry, EntryRecord, NewEntry, SlotKind, SlotRecord, VaultFile } from './types';
+import { type Identity, identityFromSeed, sign, verify } from '../crypto/pq';
+import { sha256 } from '@noble/hashes/sha2.js';
 
 export type Argon2Fn = (password: Uint8Array, salt: Uint8Array, p: Argon2Params) => Promise<Uint8Array>;
 
@@ -33,6 +35,23 @@ export function fidoKeys(file: VaultFile): { slotId: string; credentialId: strin
 const slotAad = (vaultId: string, s: Pick<SlotRecord, 'id' | 'kind'>) => `postqkey/v1/slot|${vaultId}|${s.id}|${s.kind}`;
 const entryAad = (vaultId: string, id: string, rev: number) => `postqkey/v1/entry|${vaultId}|${id}|${rev}`;
 const now = () => new Date().toISOString();
+const identityAad = (vaultId: string) => `postqkey/v1/identity|${vaultId}`;
+
+/** Resumen de todo lo que importa del archivo, en orden fijo. La firma cubre esto. */
+export function fileDigest(f: VaultFile): Uint8Array {
+  const body = JSON.stringify([
+    'postqkey/v1/file', f.id, f.seq ?? 0, f.kdf, f.slots,
+    f.entries, f.identity ? [f.identity.kem, f.identity.ed, f.identity.dsa] : null,
+  ]);
+  return sha256(utf8(body));
+}
+
+export class TamperedFileError extends Error {
+  constructor() {
+    super('La firma del archivo no coincide: alguien lo modificó.');
+    this.name = 'TamperedFileError';
+  }
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Archivo de clave del pendrive
@@ -172,8 +191,11 @@ export async function unlockVault(
     const kek = await deriveKek(cred, fromBase64(slot.salt), file.kdf, argon2);
     try {
       const vk = open(kek, { nonce: fromBase64(slot.nonce), ct: fromBase64(slot.wrapped) }, slotAad(file.id, slot));
-      return new UnlockedVault(structuredClone(file), vk, argon2);
-    } catch {
+      const vault = new UnlockedVault(structuredClone(file), vk, argon2);
+      vault.verifySignature();
+      return vault;
+    } catch (e) {
+      if (e instanceof TamperedFileError) throw e;
       // probar la siguiente ranura
     } finally {
       wipe(kek);
@@ -191,6 +213,7 @@ export const unlockWithRecoveryWords = (file: VaultFile, words: string, argon2?:
 export class UnlockedVault {
   #file: VaultFile;
   #vk: Uint8Array | null;
+  #identity: Identity | null = null;
   readonly #argon2: Argon2Fn;
 
   constructor(file: VaultFile, vk: Uint8Array, argon2: Argon2Fn) {
@@ -219,6 +242,52 @@ export class UnlockedVault {
   /** Copia serializable, solo con texto cifrado. */
   toFile(): VaultFile {
     return structuredClone(this.#file);
+  }
+
+  /** Identidad post-cuántica de la bóveda. La primera vez se crea y su semilla queda cifrada con VK. */
+  identity(): Identity {
+    if (this.#identity) return this.#identity;
+    const vk = this.#key();
+    const stored = this.#file.identity;
+    let seed: Uint8Array;
+    if (stored) {
+      seed = open(vk, { nonce: fromBase64(stored.nonce), ct: fromBase64(stored.sealedSeed) }, identityAad(this.#file.id));
+    } else {
+      seed = randomBytes(32);
+    }
+    const id = identityFromSeed(seed);
+    if (stored) {
+      // La clave pública guardada tiene que corresponder a la semilla: si no, alguien cambió el archivo.
+      if (stored.ed !== toBase64(id.pub.ed) || stored.dsa !== toBase64(id.pub.dsa) || stored.kem !== toBase64(id.pub.kem)) {
+        throw new TamperedFileError();
+      }
+    } else {
+      const { nonce, ct } = seal(vk, seed, identityAad(this.#file.id));
+      this.#file.identity = { kem: toBase64(id.pub.kem), ed: toBase64(id.pub.ed), dsa: toBase64(id.pub.dsa), nonce: toBase64(nonce), sealedSeed: toBase64(ct) };
+    }
+    wipe(seed);
+    this.#identity = id;
+    return id;
+  }
+
+  /** Sube el contador y firma. Usar para cada guardado. */
+  signedFile(): VaultFile {
+    const id = this.identity();
+    this.#file.seq = (this.#file.seq ?? 0) + 1;
+    delete this.#file.signature;
+    const s = sign(fileDigest(this.#file), id);
+    this.#file.signature = { ed: toBase64(s.ed), dsa: toBase64(s.dsa) };
+    return this.toFile();
+  }
+
+  /** Si el archivo está firmado, la firma tiene que ser válida con la identidad de esta misma bóveda. */
+  verifySignature(): void {
+    const f = this.#file;
+    if (!f.signature) return;
+    const pub = this.identity().pub;
+    const unsigned = { ...f, signature: undefined };
+    const ok = verify({ ed: fromBase64(f.signature.ed), dsa: fromBase64(f.signature.dsa) }, fileDigest(unsigned), pub);
+    if (!ok) throw new TamperedFileError();
   }
 
   list(): Entry[] {
@@ -292,6 +361,8 @@ export class UnlockedVault {
   lock(): void {
     wipe(this.#vk ?? undefined);
     this.#vk = null;
+    if (this.#identity) wipe(this.#identity.kemSecret, this.#identity.edSecret, this.#identity.dsaSecret);
+    this.#identity = null;
   }
 }
 

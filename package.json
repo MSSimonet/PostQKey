@@ -1,6 +1,6 @@
 {
   "name": "postqkey",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Bóveda de contraseñas zero-knowledge con llave física y asistente de rotación",
   "scripts": {
     "test": "vitest run",
@@ -9,12 +9,14 @@
     "preview": "vite preview",
     "typecheck": "tsc",
     "lint": "eslint .",
-    "e2e": "node test/e2e/fido.e2e.mjs"
+    "e2e": "node test/e2e/fido.e2e.mjs && node test/e2e/share.e2e.mjs"
   },
   "license": "AGPL-3.0-only",
   "dependencies": {
     "@noble/ciphers": "^2.5.0",
+    "@noble/curves": "^2.5.0",
     "@noble/hashes": "^2.5.0",
+    "@noble/post-quantum": "^0.8.0",
     "@scure/bip39": "^2.5.0",
     "hash-wasm": "^4.13.0",
     "react": "^19.3.1",

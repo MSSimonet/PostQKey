@@ -32,6 +32,12 @@ export interface VaultFile {
   kdf: Argon2Params;
   slots: SlotRecord[];
   entries: EntryRecord[];
+  /** Identidad post-cuántica: claves públicas en claro, semilla privada cifrada con VK. Se crea la primera vez que se usa. */
+  identity?: { kem: string; ed: string; dsa: string; nonce: string; sealedSeed: string };
+  /** Contador que sube en cada guardado; detecta copias viejas. */
+  seq?: number;
+  /** Firma híbrida Ed25519 + ML-DSA-65 sobre el contenido y el contador. */
+  signature?: { ed: string; dsa: string };
 }
 
 /** Cómo se rota la clave de esta cuenta. */

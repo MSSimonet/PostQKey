@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { type UnlockedVault, validateVaultFile } from '../vault/vault';
-import { deleteVault, loadVault, requestPersistence, saveVault } from '../vault/storage';
+import { deleteVault, lastSeenSeq, loadVault, rememberSeq, requestPersistence, saveVault } from '../vault/storage';
 import type { Entry, VaultFile } from '../vault/types';
 import { Create } from './Create';
 import { EntryForm } from './EntryForm';
@@ -9,6 +9,7 @@ import { Rotate } from './Rotate';
 import { Unlock } from './Unlock';
 import { SecurityKeys } from './SecurityKeys';
 import { Passkeys } from './Passkeys';
+import { Share } from './Share';
 import { ErrorBox, Screen, download } from './kit';
 
 const IDLE_MS = 2 * 60_000;
@@ -22,6 +23,7 @@ type View =
   | { name: 'edit'; entry?: Entry }
   | { name: 'keys' }
   | { name: 'passkeys' }
+  | { name: 'share' }
   | { name: 'rotate'; queue: Entry[]; reasons: Map<string, string[]> };
 
 export function App() {
@@ -30,6 +32,7 @@ export function App() {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [breached, setBreached] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
+  const [staleOk, setStaleOk] = useState(false);
 
   useEffect(() => {
     loadVault()
@@ -38,7 +41,9 @@ export function App() {
   }, []);
 
   const persist = useCallback(async (v: UnlockedVault) => {
-    await saveVault(v.toFile());
+    const file = v.signedFile();
+    await saveVault(file);
+    rememberSeq(file.id, file.seq ?? 0);
     setEntries(v.list());
   }, []);
 
@@ -74,6 +79,7 @@ export function App() {
   const opened = async (v: UnlockedVault) => {
     setVault(v);
     await persist(v);
+    rememberSeq(v.id, v.toFile().seq ?? 0);
     void requestPersistence();
     setView({ name: 'home' });
   };
@@ -103,6 +109,10 @@ export function App() {
                 if (!f) return;
                 try {
                   const file = validateVaultFile(JSON.parse(await f.text()));
+                  if ((file.seq ?? 0) < lastSeenSeq(file.id) && !staleOk) {
+                    setStaleOk(true);
+                    throw new Error('Esta copia es más vieja que la última que abriste en este dispositivo. Si igual querés usarla, elegila de nuevo.');
+                  }
                   await saveVault(file);
                   setView({ name: 'locked', file });
                 } catch (err) {
@@ -139,11 +149,26 @@ export function App() {
           onLock={lock}
           onKeys={() => setView({ name: 'keys' })}
           onPasskeys={() => setView({ name: 'passkeys' })}
+          onShare={() => setView({ name: 'share' })}
           onExport={() => vault && download(`postqkey-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(vault.toFile(), null, 2), 'application/json')}
         />
       );
     case 'keys':
       return <SecurityKeys vault={vault!} onChanged={() => persist(vault!)} onBack={() => setView({ name: 'home' })} />;
+    case 'share':
+      return (
+        <Share
+          vault={vault!}
+          entries={entries}
+          onImport={async (shared, from) => {
+            for (const e of shared) {
+              vault!.add({ ...e, notes: [e.notes, `Compartida por ${from || 'un contacto'}`].filter(Boolean).join('\n'), tier: 'guided', usesPasskey: false });
+            }
+            await persist(vault!);
+          }}
+          onBack={() => setView({ name: 'home' })}
+        />
+      );
     case 'passkeys':
       return (
         <Passkeys

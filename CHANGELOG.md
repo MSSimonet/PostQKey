@@ -2,6 +2,14 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), versiones [SemVer](https://semver.org/lang/es/).
 
+## [0.3.0] - sin publicar
+
+### Agregado
+- Identidad post-cuántica por bóveda: X-Wing (ML-KEM-768 + X25519), Ed25519 y ML-DSA-65, derivadas de una semilla cifrada.
+- Compartir cuentas con alguien de confianza: tarjeta de contacto, huella de 6 palabras, paquete cifrado y firmado.
+- Archivo de bóveda firmado con contador; aviso al importar una copia más vieja.
+- Prueba de punta a punta entre dos personas en CI.
+
 ## [0.2.0] - sin publicar
 
 ### Agregado

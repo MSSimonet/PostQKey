@@ -6,7 +6,7 @@
 
 **Bóveda de contraseñas zero-knowledge que se abre con una llave física y te guía para cambiar tus claves, una cuenta por vez.**
 
-El nombre viene de *post-quantum key*: la criptografía simétrica ya resiste computadoras cuánticas, y la sincronización entre dispositivos usará intercambio de claves híbrido X25519 + ML-KEM-768 (fase 5).
+El nombre viene de *post-quantum key*: el cifrado simétrico ya resiste computadoras cuánticas, y todo lo que usa clave pública (compartir cuentas, firmar el archivo) es híbrido clásico + post-cuántico: **X-Wing (X25519 + ML-KEM-768)** y **Ed25519 + ML-DSA-65**.
 
 Todo se cifra en tu dispositivo. Nadie más puede leer tus contraseñas: ni un servidor, ni quien robe el archivo. Pensada para que la pueda usar cualquier persona, también alguien mayor o sin conocimientos técnicos.
 
@@ -21,6 +21,8 @@ Todo se cifra en tu dispositivo. Nadie más puede leer tus contraseñas: ni un s
 - **Llave de seguridad FIDO2** (YubiKey) con la extensión WebAuthn PRF: la bóveda se abre tocando la llave, y se puede registrar una segunda de respaldo. Probado en CI con una llave virtual de Chrome.
 - **Ranuras de desbloqueo** al estilo LUKS: agregar o quitar una llave no recifra ningún dato.
 - **Kit de emergencia** de 24 palabras, que se puede repartir con **Shamir 2 de 3** para dejarle una parte a alguien de confianza.
+- **Compartir cuentas con alguien de confianza** con un paquete cifrado con X-Wing y firmado con Ed25519 + ML-DSA-65. Antes de mandar, las dos personas confirman por teléfono una huella de 6 palabras.
+- **Archivo de bóveda firmado** con un contador que sube en cada guardado: si alguien te pasa una copia vieja o la modifica, la app lo detecta.
 - **Migración guiada a passkeys**, con el avance a la vista ("3 de 5 cuentas ya sin contraseña").
 - **Semáforo y asistente de rotación:** detecta claves repetidas, débiles, viejas o filtradas, sugiere passkeys donde el sitio las acepta, y deja las cuentas críticas (banco, ARCA, correo principal) para cambio manual con aviso.
 - **Chequeo de filtraciones privado** con k-anonimato: solo salen 5 caracteres de una huella SHA-1.
@@ -30,7 +32,7 @@ Todo se cifra en tu dispositivo. Nadie más puede leer tus contraseñas: ni un s
 
 - [Modelo de amenazas](THREAT_MODEL.md), incluido lo que la app **no** protege.
 - [Detalle criptográfico](docs/CRIPTOGRAFIA.md) con parámetros y referencias.
-- Prueba de punta a punta en Chrome con una **llave FIDO2 virtual** en cada push.
+- Pruebas de punta a punta en Chrome en cada push: abrir con una **llave FIDO2 virtual** y **compartir entre dos personas** con criptografía post-cuántica.
 - Tests contra **vectores oficiales** (RFC 5869, RFC 9106, draft XChaCha20) y pruebas de manipulación del archivo.
 - CSP estricta, sin scripts de terceros en tiempo de ejecución; aleatoriedad solo con `crypto.getRandomValues` (lint lo exige).
 - CI con auditoría de dependencias, CodeQL y Dependabot. Cada release publica un **SBOM** y una **atestación de procedencia firmada** (SLSA, Sigstore).
@@ -52,12 +54,12 @@ Todo se cifra en tu dispositivo. Nadie más puede leer tus contraseñas: ni un s
 ```bash
 npm ci
 npm run dev      # http://localhost:5173
-npm test         # 37 tests, incluidos vectores oficiales
-npm run e2e      # Chrome con llave FIDO2 virtual (después de npm run build)
+npm test         # 54 tests, incluidos vectores oficiales
+npm run e2e      # Chrome: llave FIDO2 virtual y compartir entre dos personas (después de npm run build)
 npm run build    # build estática en dist/
 ```
 
-Stack: TypeScript, React, Vite, [@noble/ciphers](https://github.com/paulmillr/noble-ciphers), [@noble/hashes](https://github.com/paulmillr/noble-hashes), [@scure/bip39](https://github.com/paulmillr/scure-bip39), [hash-wasm](https://github.com/Daninet/hash-wasm) (Argon2id en un Web Worker). Carga inicial: ~108 KB comprimidos.
+Stack: TypeScript, React, Vite, [@noble/ciphers](https://github.com/paulmillr/noble-ciphers), [@noble/hashes](https://github.com/paulmillr/noble-hashes), [@scure/bip39](https://github.com/paulmillr/scure-bip39), [@noble/post-quantum](https://github.com/paulmillr/noble-post-quantum), [@noble/curves](https://github.com/paulmillr/noble-curves), [hash-wasm](https://github.com/Daninet/hash-wasm) (Argon2id en un Web Worker). Carga inicial: ~141 KB comprimidos.
 
 ## Hoja de ruta
 
@@ -65,7 +67,8 @@ Stack: TypeScript, React, Vite, [@noble/ciphers](https://github.com/paulmillr/no
 - [x] **Fase 2. Bóveda local:** frase + pendrive, kit de emergencia con Shamir, PWA.
 - [x] **Fase 3. Asistente de rotación** (primera versión): semáforo, filtraciones, niveles guiado y crítico.
 - [x] **Fase 4. Llave FIDO2 y passkeys:** ranura WebAuthn PRF, segunda llave, migración guiada a passkeys.
-- [ ] **Fase 5. Sincronizar y compartir con criptografía post-cuántica:** X25519 + ML-KEM-768, firmas ML-DSA-65, extensión de navegador.
+- [x] **Fase 5. Compartir con criptografía post-cuántica:** X-Wing, firmas Ed25519 + ML-DSA-65, archivo firmado con contador.
+- [ ] **Extensión de navegador** para autocompletar solo en el dominio exacto.
 - [ ] **Fase 6. Pruebas de usabilidad** con una persona mayor ([protocolo](docs/usabilidad.md)) y revisión contra OWASP MASVS.
 
 ## Licencia

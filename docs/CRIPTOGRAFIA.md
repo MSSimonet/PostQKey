@@ -39,6 +39,23 @@ Cada entrada es un JSON cifrado con `XChaCha20-Poly1305(VK, nonce aleatorio de 2
 
 `test/vectors.test.ts` verifica HKDF (RFC 5869 caso 1), Argon2id (RFC 9106 §5.3, y la implementación WASM contra la de referencia) y XChaCha20-Poly1305 (draft-irtf-cfrg-xchacha A.3.1).
 
+## Post-cuántica
+
+**Identidad.** Cada bóveda tiene una semilla de 32 bytes cifrada con VK (AAD `postqkey/v1/identity|<bóveda>`). De ella salen, con HKDF, tres pares de claves:
+
+| Uso | Algoritmo | Clave pública |
+| --- | --- | --- |
+| Recibir secretos | X-Wing = ML-KEM-768 (FIPS 203) + X25519 | 1216 bytes |
+| Firmar (clásica) | Ed25519 | 32 bytes |
+| Firmar (post-cuántica) | ML-DSA-65 (FIPS 204), contexto `postqkey/v1/sig` | 1952 bytes |
+
+La huella es `SHA-256("postqkey/v1/fingerprint" ‖ kem ‖ ed ‖ dsa)`, mostrada como 6 palabras (66 bits) para verificarla por teléfono.
+
+**Compartir cuentas.** `X-Wing.encapsulate(clave del destinatario)` → secreto compartido → `HKDF(secreto, sal = texto cifrado KEM, "postqkey/v1/share-key")` → XChaCha20-Poly1305 con AAD = remitente, destinatario y fecha. El paquete completo se firma con Ed25519 **y** ML-DSA-65; quien recibe verifica las dos antes de descifrar. Para leerlo hay que romper ML-KEM y X25519 a la vez.
+
+**Archivo firmado.** Cada guardado sube `seq` y firma `SHA-256(id, seq, kdf, ranuras, entradas, claves públicas)`. Al abrir, la app deriva la identidad desde la semilla cifrada, comprueba que coincide con las claves públicas del archivo y verifica la firma. Cada dispositivo recuerda el `seq` más alto visto y avisa si se importa una copia más vieja.
+
 ## Próximas fases
 
-- **Fase 5:** identidad por dispositivo X25519 + ML-KEM-768 (combinador estilo X-Wing) y registro firmado Ed25519 + ML-DSA-65, con @noble/post-quantum.
+- Sincronización automática entre dispositivos propios por QR en la red local, reutilizando la identidad y el formato de paquete.
+- Migrar a WebCrypto nativo (ML-KEM, ML-DSA) cuando los navegadores lo habiliten de forma estable.
