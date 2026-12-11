@@ -1,0 +1,37 @@
+# Cada tag vX.Y.Z publica una release con la build, su SBOM y una atestación de procedencia (SLSA, firmada con Sigstore).
+# Verificar: gh attestation verify postqkey-vX.Y.Z.zip --repo MSSimonet/PostQKey
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: cd dist && zip -r "../postqkey-${GITHUB_REF_NAME}.zip" .
+      - run: npm sbom --sbom-format cyclonedx --omit dev > "postqkey-${GITHUB_REF_NAME}.sbom.json"
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: postqkey-${{ github.ref_name }}.zip
+      - uses: actions/attest-sbom@v4
+        with:
+          subject-path: postqkey-${{ github.ref_name }}.zip
+          sbom-path: postqkey-${{ github.ref_name }}.sbom.json
+      - run: gh release create "$GITHUB_REF_NAME" "postqkey-${GITHUB_REF_NAME}.zip" "postqkey-${GITHUB_REF_NAME}.sbom.json" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
