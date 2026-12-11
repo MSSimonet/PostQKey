@@ -27,15 +27,20 @@ jobs:
       - run: cd dist && zip -r "../postqkey-${GITHUB_REF_NAME}.zip" .
       - run: cd dist-extension && zip -r "../postqkey-extension-${GITHUB_REF_NAME}.zip" .
       - run: npm sbom --sbom-format cyclonedx --omit dev > "postqkey-${GITHUB_REF_NAME}.sbom.json"
+      # Las atestaciones requieren un repositorio público (o GitHub Enterprise) y se activan solas al publicarlo.
       - uses: actions/attest-build-provenance@v4
+        if: ${{ !github.event.repository.private }}
         with:
           subject-path: |
             postqkey-${{ github.ref_name }}.zip
             postqkey-extension-${{ github.ref_name }}.zip
       - uses: actions/attest-sbom@v4
+        if: ${{ !github.event.repository.private }}
         with:
           subject-path: postqkey-${{ github.ref_name }}.zip
           sbom-path: postqkey-${{ github.ref_name }}.sbom.json
-      - run: gh release create "$GITHUB_REF_NAME" "postqkey-${GITHUB_REF_NAME}.zip" "postqkey-extension-${GITHUB_REF_NAME}.zip" "postqkey-${GITHUB_REF_NAME}.sbom.json" --generate-notes
+      - name: Notas de la versión desde el CHANGELOG
+        run: awk -v v="${GITHUB_REF_NAME#v}" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > notas.md
+      - run: gh release create "$GITHUB_REF_NAME" "postqkey-${GITHUB_REF_NAME}.zip" "postqkey-extension-${GITHUB_REF_NAME}.zip" "postqkey-${GITHUB_REF_NAME}.sbom.json" --title "PostQKey ${GITHUB_REF_NAME}" --notes-file notas.md
         env:
           GH_TOKEN: ${{ github.token }}

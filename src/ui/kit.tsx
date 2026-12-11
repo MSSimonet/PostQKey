@@ -41,11 +41,13 @@ export function Screen(props: {
 }
 
 export function Progress({ current, total, label }: { current: number; total: number; label?: string }) {
+  const id = useId();
+  const text = label ?? `Paso ${current} de ${total}`;
   return (
     <div className="progress">
-      <div className="progress-text">{label ?? `Paso ${current} de ${total}`}</div>
-      <div className="progress-bar" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={current}>
-        <progress max={total} value={current} />
+      <div className="progress-text" id={id}>{text}</div>
+      <div className="progress-bar" role="progressbar" aria-labelledby={id} aria-valuemin={0} aria-valuemax={total} aria-valuenow={current} aria-valuetext={text}>
+        <progress max={total} value={current} aria-hidden="true" />
       </div>
     </div>
   );

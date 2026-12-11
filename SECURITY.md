@@ -1,5 +1,12 @@
 # Política de seguridad
 
+## Versiones con soporte
+
+| Versión | Soporte |
+| --- | --- |
+| 0.5.x | ✅ correcciones de seguridad |
+| < 0.5 | ❌ actualizá a la última |
+
 ## Reportar una vulnerabilidad
 
 Por favor **no abras un issue público**. Usá el reporte privado de GitHub: pestaña *Security* → *Report a vulnerability*.

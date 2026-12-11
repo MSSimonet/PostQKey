@@ -66,7 +66,7 @@ try {
   await opts.getByLabel('Tu frase secreta').fill(phrase);
   await opts.getByRole('button', { name: 'Abrir', exact: true }).click();
   await opts.getByText(/Bóveda abierta por 10 minutos/).waitFor({ timeout: 30_000 });
-  if (process.env.SHOTS) await opts.screenshot({ path: `${process.env.SHOTS}/14-extension-opciones.png` });
+  if (process.env.SHOTS) await opts.locator('main').screenshot({ path: `${process.env.SHOTS}/14-extension-opciones.png` });
 
   // 3. Página de login y el botón de la extensión
   const site = await ctx.newPage();
@@ -77,7 +77,7 @@ try {
   const popup = await popupPromise;
   await popup.getByText('Sitio: localhost').waitFor();
   assert.equal(await popup.getByText('Completar Otro sitio').count(), 0, 'no ofrece cuentas de otros sitios');
-  if (process.env.SHOTS) await popup.screenshot({ path: `${process.env.SHOTS}/15-extension-popup.png` });
+  if (process.env.SHOTS) await popup.locator('main').screenshot({ path: `${process.env.SHOTS}/15-extension-popup.png` });
   await popup.getByRole('button', { name: /Completar Sitio de prueba/ }).click();
   await popup.getByText('Listo: se completó Sitio de prueba.').waitFor();
   assert.equal(await site.locator('#u').inputValue(), 'ana@ejemplo.com');

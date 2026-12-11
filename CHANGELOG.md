@@ -2,7 +2,20 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), versiones [SemVer](https://semver.org/lang/es/).
 
-## [0.4.0] - sin publicar
+## [0.5.0] - 2026-12-11
+
+### Agregado
+- Accesibilidad automática en CI: axe-core (WCAG 2.2 A y AA) en 28 pantallas, modo claro y oscuro, navegación con teclado y foco visible.
+- Revisión contra OWASP MASVS 2 con evidencia por control ([docs/MASVS.md](docs/MASVS.md)).
+- Documento de arquitectura, guía de contribución, código de conducta y plantillas de issues y PR.
+- Guion para quien observa y cuestionario SUS en castellano para las pruebas de usabilidad.
+
+### Corregido
+- El campo de la frase al abrir ya no invita al gestor de contraseñas del navegador a guardarla.
+- Las barras de progreso tienen nombre accesible para lectores de pantalla.
+- La página de opciones de la extensión ya no muestra "abierta" mientras abre de nuevo.
+
+## [0.4.0] - 2026-12-11
 
 ### Agregado
 - Pasar la bóveda a otro dispositivo propio por QR, cifrada con una clave X-Wing efímera y con 4 palabras de verificación.
@@ -12,7 +25,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), v
 ### Cambiado
 - La firma del archivo se calcula sobre JSON canónico, así sobrevive a almacenamientos que reordenan las claves.
 
-## [0.3.0] - sin publicar
+## [0.3.0] - 2026-12-11
 
 ### Agregado
 - Identidad post-cuántica por bóveda: X-Wing (ML-KEM-768 + X25519), Ed25519 y ML-DSA-65, derivadas de una semilla cifrada.
@@ -20,7 +33,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), v
 - Archivo de bóveda firmado con contador; aviso al importar una copia más vieja.
 - Prueba de punta a punta entre dos personas en CI.
 
-## [0.2.0] - sin publicar
+## [0.2.0] - 2026-12-11
 
 ### Agregado
 - Llave de seguridad FIDO2 con la extensión WebAuthn PRF: registrar, abrir tocando la llave, llave de respaldo y quitar.
@@ -28,7 +41,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), v
 - Migración guiada a passkeys con progreso.
 - Prueba de punta a punta en Chrome con llave FIDO2 virtual, también en CI.
 
-## [0.1.0] - sin publicar
+## [0.1.0] - 2026-12-11
 
 ### Agregado
 - Bóveda local cifrada con XChaCha20-Poly1305 y ranuras de desbloqueo.

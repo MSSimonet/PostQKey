@@ -1,0 +1,28 @@
+name: Propuesta de mejora
+description: Una idea para que PostQKey sea más seguro o más fácil de usar.
+labels: [mejora]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: Qué problema resuelve
+      description: Contalo desde la persona que lo usa.
+    validations:
+      required: true
+  - type: textarea
+    id: propuesta
+    attributes:
+      label: Qué proponés
+    validations:
+      required: true
+  - type: textarea
+    id: seguridad
+    attributes:
+      label: Impacto en seguridad o privacidad
+      description: ¿Cambia el formato de la bóveda, agrega una conexión a internet o una dependencia?
+  - type: checkboxes
+    id: simple
+    attributes:
+      label: Simplicidad
+      options:
+        - label: La pensé para que la pueda usar una persona mayor sin ayuda.

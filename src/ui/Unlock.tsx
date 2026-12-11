@@ -96,7 +96,7 @@ export function Unlock({ file, onOpen, onReset }: { file: VaultFile; onOpen: (v:
           <p className="hint">O con tu frase{needsKeyfile ? ' y el pendrive' : ''}:</p>
         </>
       )}
-      <Field label="Tu frase secreta" value={phrase} onChange={setPhrase} type="password" autoComplete="current-password" />
+      <Field label="Tu frase secreta" value={phrase} onChange={setPhrase} type="password" autoComplete="off" />
       {needsKeyfile && (
         <div className="field">
           <label htmlFor="keyfile">Archivo de llave del pendrive</label>

@@ -1,0 +1,45 @@
+name: Algo no funciona
+description: Reportá un error de la app o de la extensión.
+labels: [error]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por avisar. **No pegues contraseñas, frases ni archivos de bóveda reales**, ni siquiera en capturas.
+        Si es una falla de seguridad, usá el reporte privado en lugar de este formulario.
+  - type: textarea
+    id: que-paso
+    attributes:
+      label: Qué pasó
+      description: Lo que viste y lo que esperabas ver.
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Pasos para reproducirlo
+      placeholder: |
+        1. Abrí la bóveda con frase + pendrive
+        2. Toqué "Cambiar las claves"
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: donde
+    attributes:
+      label: Dónde
+      options: [App web / PWA, Extensión de navegador, Las dos]
+    validations:
+      required: true
+  - type: input
+    id: entorno
+    attributes:
+      label: Navegador, sistema y versión de PostQKey
+      placeholder: Chrome 143, Android 14, PostQKey 0.4.0
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Capturas o mensajes de error
+      description: Con datos de prueba, nunca reales.

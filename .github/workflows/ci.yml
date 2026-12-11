@@ -23,7 +23,12 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - name: Pruebas en Chrome (llave FIDO2 virtual, compartir, QR, extensión)
+      # Chromium sin marca: Google Chrome estable ya no permite cargar extensiones desde la línea de comandos.
+      - name: Instalar Chromium para las pruebas
+        run: |
+          npx playwright-core install --with-deps chromium
+          echo "CHROME_PATH=$(node -p "require('playwright-core').chromium.executablePath()")" >> "$GITHUB_ENV"
+      - name: Pruebas en Chrome (FIDO2 virtual, compartir, QR, accesibilidad, extensión)
         run: npm run e2e
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main' && !github.event.repository.private
