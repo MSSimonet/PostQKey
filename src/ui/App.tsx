@@ -10,6 +10,7 @@ import { Unlock } from './Unlock';
 import { SecurityKeys } from './SecurityKeys';
 import { Passkeys } from './Passkeys';
 import { Share } from './Share';
+import { ReceiveFromDevice, SendToDevice } from './DeviceTransfer';
 import { ErrorBox, Screen, download } from './kit';
 
 const IDLE_MS = 2 * 60_000;
@@ -24,6 +25,8 @@ type View =
   | { name: 'keys' }
   | { name: 'passkeys' }
   | { name: 'share' }
+  | { name: 'send-device' }
+  | { name: 'receive-device' }
   | { name: 'rotate'; queue: Entry[]; reasons: Map<string, string[]> };
 
 export function App() {
@@ -97,6 +100,9 @@ export function App() {
           <button className="primary" onClick={() => setView({ name: 'create' })}>
             Crear mi bóveda
           </button>
+          <button className="secondary" onClick={() => setView({ name: 'receive-device' })}>
+            Traer mi bóveda desde otro dispositivo
+          </button>
           <div className="field">
             <label htmlFor="import">Ya tengo una copia de mi bóveda</label>
             <input
@@ -150,11 +156,25 @@ export function App() {
           onKeys={() => setView({ name: 'keys' })}
           onPasskeys={() => setView({ name: 'passkeys' })}
           onShare={() => setView({ name: 'share' })}
+          onSendDevice={() => setView({ name: 'send-device' })}
           onExport={() => vault && download(`postqkey-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(vault.toFile(), null, 2), 'application/json')}
         />
       );
     case 'keys':
       return <SecurityKeys vault={vault!} onChanged={() => persist(vault!)} onBack={() => setView({ name: 'home' })} />;
+    case 'send-device':
+      return <SendToDevice vault={vault!} onBack={() => setView({ name: 'home' })} />;
+    case 'receive-device':
+      return (
+        <ReceiveFromDevice
+          onBack={() => setView({ name: 'welcome' })}
+          onReceived={async (file) => {
+            await saveVault(file);
+            rememberSeq(file.id, file.seq ?? 0);
+            setView({ name: 'locked', file });
+          }}
+        />
+      );
     case 'share':
       return (
         <Share

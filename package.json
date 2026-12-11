@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc",
     "lint": "eslint .",
-    "e2e": "node test/e2e/fido.e2e.mjs && node test/e2e/share.e2e.mjs"
+    "e2e": "node test/e2e/fido.e2e.mjs && node test/e2e/share.e2e.mjs && node test/e2e/device.e2e.mjs"
   },
   "license": "AGPL-3.0-only",
   "dependencies": {
@@ -19,8 +19,10 @@
     "@noble/post-quantum": "^0.8.0",
     "@scure/bip39": "^2.5.0",
     "hash-wasm": "^4.13.0",
+    "jsqr": "^1.4.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "uqr": "^0.1.3"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -17,6 +17,7 @@ export function Home(props: {
   onKeys: () => void;
   onPasskeys: () => void;
   onShare: () => void;
+  onSendDevice: () => void;
 }) {
   const risks = useMemo(
     () => assess(props.entries, { breached: props.breached, passkeyDomains: PASSKEY_DOMAINS }),
@@ -89,6 +90,9 @@ export function Home(props: {
         </button>
         <button className="secondary" onClick={props.onShare}>
           Compartir con alguien de confianza
+        </button>
+        <button className="secondary" onClick={props.onSendDevice}>
+          Pasar a otro dispositivo
         </button>
         <button
           className="secondary"

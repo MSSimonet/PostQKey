@@ -87,3 +87,16 @@ export function fingerprintWords(pub: PublicIdentity): string {
   for (const b of fp.slice(0, 9)) bits += b.toString(2).padStart(8, '0');
   return Array.from({ length: 6 }, (_, i) => wordlist[parseInt(bits.slice(i * 11, i * 11 + 11), 2)]!).join(' ');
 }
+
+/** Par X-Wing efímero, para una sola transferencia. */
+export function ephemeralKem(): { publicKey: Uint8Array; secretKey: Uint8Array } {
+  return xwing.keygen();
+}
+
+/** Palabras cortas de verificación para una sesión (4 palabras = 44 bits). */
+export function sessionWords(...parts: Uint8Array[]): string {
+  const h = sha256(concat(utf8('postqkey/v1/session-words'), ...parts));
+  let bits = '';
+  for (const b of h.slice(0, 6)) bits += b.toString(2).padStart(8, '0');
+  return Array.from({ length: 4 }, (_, i) => wordlist[parseInt(bits.slice(i * 11, i * 11 + 11), 2)]!).join(' ');
+}
