@@ -19,8 +19,9 @@ Cada forma de desbloqueo (ranura) deriva una clave que envuelve una copia de VK;
 | Fuerza bruta sobre la frase | Argon2id con 64 MiB o más, calibrado por dispositivo; el archivo de llave suma 256 bits | Bajo en modo "solo frase"; nulo con pendrive |
 | Archivo manipulado con parámetros débiles | La app rechaza Argon2id por debajo del piso (64 MiB, 3 pasadas) | Ninguno |
 | Intercambio o reversión de entradas | AAD = id de bóveda + id de entrada + revisión | Se puede reemplazar el archivo entero por una copia vieja completa (ver "Fuera de alcance") |
-| Phishing de la frase | La frase solo se escribe en la app; passkeys y FIDO2 (fase 4) están atadas al dominio | Medio mientras se use solo frase |
+| Phishing de la frase | La frase solo se escribe en la app; passkeys y la llave FIDO2 están atadas al dominio | Medio mientras se use solo frase |
 | Copia del pendrive sin que lo sepas | La frase sigue siendo necesaria | Medio; se elimina con una llave FIDO2 |
+| Robo de la llave FIDO2 | La llave pide PIN o huella (`userVerification: required`); se puede quitar su ranura desde otro método | Bajo |
 | Pérdida de frase o pendrive | Kit de emergencia de 24 palabras, opcionalmente repartido con Shamir 2 de 3 | Bajo si el kit está en un lugar seguro |
 | Una parte de Shamir en manos equivocadas | Una sola parte no revela ningún bit del código | Ninguno con una parte; con dos, acceso total |
 | Filtraciones en otros sitios | Chequeo con k-anonimato (5 caracteres del SHA-1) contra Have I Been Pwned | El servicio ve el prefijo y la IP |

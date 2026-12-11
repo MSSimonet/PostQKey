@@ -23,6 +23,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Prueba en navegador con llave FIDO2 virtual (PRF)
+        run: npm run e2e
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main' && !github.event.repository.private
         with:
@@ -41,4 +43,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

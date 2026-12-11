@@ -23,6 +23,13 @@ export class WrongCredentialsError extends Error {
   }
 }
 
+/** Llaves FIDO2 registradas en un archivo, para pedirle a la que se toque que evalúe PRF. */
+export function fidoKeys(file: VaultFile): { slotId: string; credentialId: string; salt: Uint8Array; label: string }[] {
+  return file.slots
+    .filter((s) => s.kind === 'fido2-prf' && s.credentialId)
+    .map((s) => ({ slotId: s.id, credentialId: s.credentialId!, salt: fromBase64(s.salt), label: s.label }));
+}
+
 const slotAad = (vaultId: string, s: Pick<SlotRecord, 'id' | 'kind'>) => `postqkey/v1/slot|${vaultId}|${s.id}|${s.kind}`;
 const entryAad = (vaultId: string, id: string, rev: number) => `postqkey/v1/entry|${vaultId}|${id}|${rev}`;
 const now = () => new Date().toISOString();
@@ -150,10 +157,18 @@ export function validateVaultFile(data: unknown): VaultFile {
   return f;
 }
 
-/** Prueba las ranuras del tipo correspondiente. Un fallo de autenticación AEAD significa credenciales incorrectas. */
-export async function unlockVault(file: VaultFile, cred: Credentials, argon2: Argon2Fn = defaultArgon2): Promise<UnlockedVault> {
+/**
+ * Prueba las ranuras del tipo correspondiente (o solo `slotId`, si se indica, como con una llave FIDO2 concreta).
+ * Un fallo de autenticación AEAD significa credenciales incorrectas.
+ */
+export async function unlockVault(
+  file: VaultFile,
+  cred: Credentials,
+  argon2: Argon2Fn = defaultArgon2,
+  slotId?: string,
+): Promise<UnlockedVault> {
   validateVaultFile(file);
-  for (const slot of file.slots.filter((s) => s.kind === cred.kind)) {
+  for (const slot of file.slots.filter((s) => s.kind === cred.kind && (!slotId || s.id === slotId))) {
     const kek = await deriveKek(cred, fromBase64(slot.salt), file.kdf, argon2);
     try {
       const vk = open(kek, { nonce: fromBase64(slot.nonce), ct: fromBase64(slot.wrapped) }, slotAad(file.id, slot));
@@ -189,7 +204,7 @@ export class UnlockedVault {
   }
 
   get slots(): readonly Omit<SlotRecord, 'wrapped' | 'nonce' | 'salt'>[] {
-    return this.#file.slots.map(({ id, kind, label, createdAt }) => ({ id, kind, label, createdAt }));
+    return this.#file.slots.map(({ id, kind, label, createdAt, credentialId }) => ({ id, kind, label, createdAt, credentialId }));
   }
 
   get isLocked(): boolean {
@@ -258,9 +273,10 @@ export class UnlockedVault {
     return slot;
   }
 
-  /** Nunca deja la bóveda sin una forma de abrirla. */
+  /** Nunca deja la bóveda sin una forma de abrirla que no sea el kit de emergencia. */
   removeSlot(id: string): void {
-    if (this.#file.slots.length <= 1) throw new Error('No se puede quitar la última forma de desbloqueo.');
+    const remaining = this.#file.slots.filter((s) => s.id !== id);
+    if (!remaining.some((s) => s.kind !== 'recovery')) throw new Error('No se puede quitar la última forma de desbloqueo diaria.');
     this.#file.slots = this.#file.slots.filter((s) => s.id !== id);
   }
 

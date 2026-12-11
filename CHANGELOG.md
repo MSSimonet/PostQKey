@@ -2,6 +2,14 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), versiones [SemVer](https://semver.org/lang/es/).
 
+## [0.2.0] - sin publicar
+
+### Agregado
+- Llave de seguridad FIDO2 con la extensión WebAuthn PRF: registrar, abrir tocando la llave, llave de respaldo y quitar.
+- Pantalla "Formas de abrir la bóveda" con todas las ranuras.
+- Migración guiada a passkeys con progreso.
+- Prueba de punta a punta en Chrome con llave FIDO2 virtual, también en CI.
+
 ## [0.1.0] - sin publicar
 
 ### Agregado

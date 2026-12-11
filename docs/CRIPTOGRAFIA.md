@@ -8,10 +8,17 @@ frase ──Argon2id──┐
 pendrive (32 B) ──┘
 
 código de 24 palabras (256 bits) ──HKDF(info="…/recovery")──▶ KEK ──▶ VK envuelta
-salida PRF de FIDO2 (32 B)       ──HKDF(info="…/fido2-prf")──▶ KEK ──▶ VK envuelta     (fase 4)
+salida PRF de FIDO2 (32 B)       ──HKDF(info="…/fido2-prf")──▶ KEK ──▶ VK envuelta
 ```
 
 Cada ranura tiene su propia sal aleatoria de 32 bytes. El AAD de cada VK envuelta es `postqkey/v1/slot|<bóveda>|<ranura>|<tipo>`, así una ranura no puede hacerse pasar por otra.
+
+## Llave FIDO2 (WebAuthn PRF)
+
+- Al registrar, la app pide `prf.eval.first = SHA-256("postqkey/v1/prf-input" ‖ sal de la ranura)`. Si la llave no devuelve el resultado al registrar, pide un segundo toque con `navigator.credentials.get`.
+- Para abrir, una sola llamada `get` lista todas las llaves registradas con `evalByCredential`: responde la que se toque, y su id indica qué ranura probar.
+- `userVerification: "required"`: la llave pide su PIN o huella. Credencial no residente, sin attestation.
+- La credencial queda atada al dominio (`rpId`) donde se registró; en otro dominio hay que registrarla de nuevo.
 
 ## Entradas
 
@@ -34,5 +41,4 @@ Cada entrada es un JSON cifrado con `XChaCha20-Poly1305(VK, nonce aleatorio de 2
 
 ## Próximas fases
 
-- **Fase 4:** ranura FIDO2 con la extensión WebAuthn PRF; se prueba en CI con el autenticador virtual de Chrome.
 - **Fase 5:** identidad por dispositivo X25519 + ML-KEM-768 (combinador estilo X-Wing) y registro firmado Ed25519 + ML-DSA-65, con @noble/post-quantum.

@@ -7,6 +7,8 @@ import { EntryForm } from './EntryForm';
 import { Home } from './Home';
 import { Rotate } from './Rotate';
 import { Unlock } from './Unlock';
+import { SecurityKeys } from './SecurityKeys';
+import { Passkeys } from './Passkeys';
 import { ErrorBox, Screen, download } from './kit';
 
 const IDLE_MS = 2 * 60_000;
@@ -18,6 +20,8 @@ type View =
   | { name: 'locked'; file: VaultFile }
   | { name: 'home' }
   | { name: 'edit'; entry?: Entry }
+  | { name: 'keys' }
+  | { name: 'passkeys' }
   | { name: 'rotate'; queue: Entry[]; reasons: Map<string, string[]> };
 
 export function App() {
@@ -133,7 +137,22 @@ export function App() {
           onEdit={(entry) => setView({ name: 'edit', entry })}
           onRotate={(queue, reasons) => setView({ name: 'rotate', queue, reasons })}
           onLock={lock}
+          onKeys={() => setView({ name: 'keys' })}
+          onPasskeys={() => setView({ name: 'passkeys' })}
           onExport={() => vault && download(`postqkey-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(vault.toFile(), null, 2), 'application/json')}
+        />
+      );
+    case 'keys':
+      return <SecurityKeys vault={vault!} onChanged={() => persist(vault!)} onBack={() => setView({ name: 'home' })} />;
+    case 'passkeys':
+      return (
+        <Passkeys
+          entries={entries}
+          onDone={async (id) => {
+            vault!.update(id, { usesPasskey: true });
+            await persist(vault!);
+          }}
+          onBack={() => setView({ name: 'home' })}
         />
       );
     case 'edit':

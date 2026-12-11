@@ -14,6 +14,8 @@ export function Home(props: {
   onRotate: (queue: Entry[], reasons: Map<string, string[]>) => void;
   onLock: () => void;
   onExport: () => void;
+  onKeys: () => void;
+  onPasskeys: () => void;
 }) {
   const risks = useMemo(
     () => assess(props.entries, { breached: props.breached, passkeyDomains: PASSKEY_DOMAINS }),
@@ -78,6 +80,12 @@ export function Home(props: {
 
       <details className="more">
         <summary>Más opciones</summary>
+        <button className="secondary" onClick={props.onKeys}>
+          Llaves de seguridad y formas de abrir
+        </button>
+        <button className="secondary" onClick={props.onPasskeys}>
+          Pasar cuentas a passkeys
+        </button>
         <button
           className="secondary"
           disabled={checking !== null || props.entries.length === 0}

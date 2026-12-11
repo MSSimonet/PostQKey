@@ -2,12 +2,15 @@ import { useState } from 'react';
 import { argon2InWorker } from '../crypto/argon2-client';
 import { combine, decodeShare } from '../crypto/shamir';
 import { recoveryCodeToEntropy } from '../crypto/words';
-import { type UnlockedVault, parseKeyfile, unlockVault } from '../vault/vault';
+import { type UnlockedVault, fidoKeys, parseKeyfile, unlockVault } from '../vault/vault';
+import { evaluatePrf } from '../vault/fido';
+import { wipe } from '../crypto/bytes';
 import type { VaultFile } from '../vault/types';
 import { ErrorBox, Field, Screen } from './kit';
 
 export function Unlock({ file, onOpen, onReset }: { file: VaultFile; onOpen: (v: UnlockedVault) => void; onReset: () => void }) {
   const needsKeyfile = file.slots.some((s) => s.kind === 'passphrase+keyfile');
+  const keys = fidoKeys(file);
   const [mode, setMode] = useState<'normal' | 'recovery'>('normal');
   const [phrase, setPhrase] = useState('');
   const [keyfile, setKeyfile] = useState<Uint8Array | null>(null);
@@ -60,11 +63,39 @@ export function Unlock({ file, onOpen, onReset }: { file: VaultFile; onOpen: (v:
       title="Abrir mi bóveda"
       help={
         <p>
-          Escribí tu frase de 6 palabras{needsKeyfile ? ', conectá el pendrive y elegí el archivo postqkey.key' : ''}. Si perdiste algo, usá el kit
+          {keys.length > 0 ? 'Conectá tu llave de seguridad y tocá "Abrir con mi llave". También podés usar tu frase. ' : ''}Escribí tu frase de 6 palabras{needsKeyfile ? ', conectá el pendrive y elegí el archivo postqkey.key' : ''}. Si perdiste algo, usá el kit
           de emergencia.
         </p>
       }
     >
+      {keys.length > 0 && (
+        <>
+          <button
+            className="primary big-key"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                try {
+                  const { credentialId, prfOutput } = await evaluatePrf(keys);
+                  const slot = keys.find((k) => k.credentialId === credentialId);
+                  if (!slot) throw new Error('Esa llave no está registrada en esta bóveda.');
+                  try {
+                    return await unlockVault(file, { kind: 'fido2-prf', prfOutput }, argon2InWorker, slot.slotId);
+                  } finally {
+                    wipe(prfOutput);
+                  }
+                } catch (e) {
+                  if (e instanceof Error && e.name === 'NotAllowedError') throw new Error('Se canceló o pasó el tiempo. Conectá la llave y tocala cuando parpadee.', { cause: e });
+                  throw e;
+                }
+              })
+            }
+          >
+            {busy ? 'Tocá tu llave…' : 'Abrir con mi llave'}
+          </button>
+          <p className="hint">O con tu frase{needsKeyfile ? ' y el pendrive' : ''}:</p>
+        </>
+      )}
       <Field label="Tu frase secreta" value={phrase} onChange={setPhrase} type="password" autoComplete="current-password" />
       {needsKeyfile && (
         <div className="field">
@@ -89,7 +120,7 @@ export function Unlock({ file, onOpen, onReset }: { file: VaultFile; onOpen: (v:
       )}
       <ErrorBox message={error} />
       <button
-        className="primary"
+        className={keys.length > 0 ? 'secondary' : 'primary'}
         disabled={busy || !phrase || (needsKeyfile && !keyfile)}
         onClick={() =>
           run(() =>
