@@ -118,3 +118,17 @@ describe('archivo de bóveda firmado', () => {
     await expect(unlockWithRecoveryWords({ ...f, identity: other.identity }, recoveryWords, fastArgon2)).rejects.toThrow();
   });
 });
+
+describe('firma independiente del orden de las claves', () => {
+  it('un archivo con las claves JSON reordenadas sigue verificando', async () => {
+    const { vault, recoveryWords } = await createVault({ passphrase: 'uno dos tres cuatro cinco seis', kdf: ARGON2_FLOOR, argon2: fastArgon2 });
+    vault.add({ title: 'A', username: 'u', password: 'p', url: 'a.com', notes: '', tier: 'guided', usesPasskey: false });
+    const f = vault.signedFile();
+    const sortDeep = (v: unknown): unknown =>
+      Array.isArray(v) ? v.map(sortDeep) : v && typeof v === 'object'
+        ? Object.fromEntries(Object.keys(v).sort().reverse().map((k) => [k, sortDeep((v as Record<string, unknown>)[k])]))
+        : v;
+    const shuffled = sortDeep(f) as typeof f;
+    expect((await unlockWithRecoveryWords(shuffled, recoveryWords, fastArgon2)).id).toBe(f.id);
+  });
+});

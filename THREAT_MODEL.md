@@ -28,6 +28,10 @@ Cada forma de desbloqueo (ranura) deriva una clave que envuelve una copia de VK;
 | Pérdida de frase o pendrive | Kit de emergencia de 24 palabras, opcionalmente repartido con Shamir 2 de 3 | Bajo si el kit está en un lugar seguro |
 | Una parte de Shamir en manos equivocadas | Una sola parte no revela ningún bit del código | Ninguno con una parte; con dos, acceso total |
 | Filtraciones en otros sitios | Chequeo con k-anonimato (5 caracteres del SHA-1) contra Have I Been Pwned | El servicio ve el prefijo y la IP |
+| QR de la oferta reemplazado al pasar la bóveda a otro dispositivo | 4 palabras de sesión que se comparan en las dos pantallas; lo que viaja sigue cifrado con VK | Bajo si se comparan de verdad |
+| Sitio falso parecido (phishing) con la extensión | Completa solo en el host exacto guardado y solo en https | Bajo |
+| Página maliciosa que intenta leer la extensión | La VK está en almacenamiento de sesión solo para contextos de la extensión; sin content scripts permanentes ni permisos de host | Bajo |
+| Extensión con la bóveda abierta y la compu desatendida | Bloqueo a los 10 minutos, al quedar inactiva y al cerrar el navegador | Medio durante esos minutos |
 | Malware en un teléfono sin parches | Bloqueo a los 2 minutos y al pasar a segundo plano; portapapeles que se borra a los 30 s | **Alto** mientras la bóveda está abierta |
 | Script inyectado en la página | CSP estricta (`script-src 'self'`), sin dependencias en tiempo de ejecución desde CDNs | Bajo |
 | Cadena de suministro (npm) | Pocas dependencias, `npm audit` en CI, Dependabot, SBOM y procedencia firmada en cada release | Bajo |

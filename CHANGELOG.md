@@ -2,6 +2,16 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), versiones [SemVer](https://semver.org/lang/es/).
 
+## [0.4.0] - sin publicar
+
+### Agregado
+- Pasar la bóveda a otro dispositivo propio por QR, cifrada con una clave X-Wing efímera y con 4 palabras de verificación.
+- Extensión de navegador (Manifest V3) que completa solo en el dominio exacto y en https, con bloqueo a los 10 minutos o por inactividad.
+- Pruebas de punta a punta del QR entre dispositivos y de la extensión en CI.
+
+### Cambiado
+- La firma del archivo se calcula sobre JSON canónico, así sobrevive a almacenamientos que reordenan las claves.
+
 ## [0.3.0] - sin publicar
 
 ### Agregado

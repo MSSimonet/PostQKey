@@ -37,9 +37,23 @@ const entryAad = (vaultId: string, id: string, rev: number) => `postqkey/v1/entr
 const now = () => new Date().toISOString();
 const identityAad = (vaultId: string) => `postqkey/v1/identity|${vaultId}`;
 
+/** JSON canónico: claves ordenadas, así el resumen no depende de cómo se guardó o copió el archivo. */
+export function canonicalJson(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonicalJson).join(',')}]`;
+  if (v && typeof v === 'object') {
+    const o = v as Record<string, unknown>;
+    return `{${Object.keys(o)
+      .filter((k) => o[k] !== undefined)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${canonicalJson(o[k])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(v ?? null);
+}
+
 /** Resumen de todo lo que importa del archivo, en orden fijo. La firma cubre esto. */
 export function fileDigest(f: VaultFile): Uint8Array {
-  const body = JSON.stringify([
+  const body = canonicalJson([
     'postqkey/v1/file', f.id, f.seq ?? 0, f.kdf, f.slots,
     f.entries, f.identity ? [f.identity.kem, f.identity.ed, f.identity.dsa] : null,
   ]);
@@ -358,12 +372,25 @@ export class UnlockedVault {
     return fresh;
   }
 
+  /** @internal Ver exportKeyForSession. */
+  exportKey(): Uint8Array {
+    return this.#key().slice();
+  }
+
   lock(): void {
     wipe(this.#vk ?? undefined);
     this.#vk = null;
     if (this.#identity) wipe(this.#identity.kemSecret, this.#identity.edSecret, this.#identity.dsaSecret);
     this.#identity = null;
   }
+}
+
+/**
+ * Copia de VK para guardarla en la memoria de sesión de la extensión de navegador.
+ * Solo para ese uso: quien la recibe es responsable de borrarla.
+ */
+export function exportKeyForSession(v: UnlockedVault): Uint8Array {
+  return v.exportKey();
 }
 
 export type { SlotKind };

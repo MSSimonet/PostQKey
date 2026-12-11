@@ -23,7 +23,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - name: Prueba en navegador con llave FIDO2 virtual (PRF)
+      - name: Pruebas en Chrome (llave FIDO2 virtual, compartir, QR, extensión)
         run: npm run e2e
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main' && !github.event.repository.private

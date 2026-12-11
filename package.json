@@ -1,6 +1,6 @@
 {
   "name": "postqkey",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Bóveda de contraseñas zero-knowledge con llave física y asistente de rotación",
   "scripts": {
     "test": "vitest run",
@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc",
     "lint": "eslint .",
-    "e2e": "node test/e2e/fido.e2e.mjs && node test/e2e/share.e2e.mjs && node test/e2e/device.e2e.mjs"
+    "e2e": "node test/e2e/fido.e2e.mjs && node test/e2e/share.e2e.mjs && node test/e2e/device.e2e.mjs && PQK_E2E=1 npm run build:extension && node test/e2e/extension.e2e.mjs",
+    "build:extension": "vite build --config vite.extension.config.ts"
   },
   "license": "AGPL-3.0-only",
   "dependencies": {
@@ -26,6 +27,8 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^22.20.8",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",

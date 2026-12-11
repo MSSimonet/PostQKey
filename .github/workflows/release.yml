@@ -23,15 +23,19 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: npm run build:extension
       - run: cd dist && zip -r "../postqkey-${GITHUB_REF_NAME}.zip" .
+      - run: cd dist-extension && zip -r "../postqkey-extension-${GITHUB_REF_NAME}.zip" .
       - run: npm sbom --sbom-format cyclonedx --omit dev > "postqkey-${GITHUB_REF_NAME}.sbom.json"
       - uses: actions/attest-build-provenance@v4
         with:
-          subject-path: postqkey-${{ github.ref_name }}.zip
+          subject-path: |
+            postqkey-${{ github.ref_name }}.zip
+            postqkey-extension-${{ github.ref_name }}.zip
       - uses: actions/attest-sbom@v4
         with:
           subject-path: postqkey-${{ github.ref_name }}.zip
           sbom-path: postqkey-${{ github.ref_name }}.sbom.json
-      - run: gh release create "$GITHUB_REF_NAME" "postqkey-${GITHUB_REF_NAME}.zip" "postqkey-${GITHUB_REF_NAME}.sbom.json" --generate-notes
+      - run: gh release create "$GITHUB_REF_NAME" "postqkey-${GITHUB_REF_NAME}.zip" "postqkey-extension-${GITHUB_REF_NAME}.zip" "postqkey-${GITHUB_REF_NAME}.sbom.json" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

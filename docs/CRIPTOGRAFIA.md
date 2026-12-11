@@ -55,7 +55,23 @@ La huella es `SHA-256("postqkey/v1/fingerprint" ‖ kem ‖ ed ‖ dsa)`, mostra
 
 **Archivo firmado.** Cada guardado sube `seq` y firma `SHA-256(id, seq, kdf, ranuras, entradas, claves públicas)`. Al abrir, la app deriva la identidad desde la semilla cifrada, comprueba que coincide con las claves públicas del archivo y verifica la firma. Cada dispositivo recuerda el `seq` más alto visto y avisa si se importa una copia más vieja.
 
+## Pasar la bóveda a otro dispositivo (QR)
+
+1. El dispositivo nuevo genera un par X-Wing **efímero** y muestra `PQKOFFER1:` + su clave pública (1216 bytes) en un QR.
+2. El dispositivo viejo encapsula hacia esa clave, deriva `HKDF(secreto, sal = texto cifrado KEM, "postqkey/v1/transfer-key")` y cifra el archivo de bóveda firmado con XChaCha20-Poly1305 (AAD con el id de sesión).
+3. El resultado (texto cifrado KEM ‖ nonce ‖ datos) viaja en cuadros `PQKT1|sesión|i|n|trozo` de 900 caracteres, mostrados en un QR animado. El receptor junta los cuadros en cualquier orden.
+4. Las dos pantallas muestran 4 palabras derivadas de la clave efímera y del texto cifrado KEM; si no coinciden, alguien cambió el QR de la oferta.
+
+Lo que viaja sigue siendo el archivo cifrado con VK: quien lo reciba igual necesita la frase y el pendrive (o la llave) para abrirlo. La clave efímera se descarta al terminar.
+
+## Extensión de navegador
+
+- `chrome.storage.local` guarda solo el archivo de bóveda cifrado y firmado.
+- Al abrir desde la página de opciones (frase + pendrive), la VK se guarda en `chrome.storage.session`, que vive en memoria, no la ven los content scripts (`TRUSTED_CONTEXTS`) y se borra al cerrar el navegador. Una alarma la borra a los 10 minutos y `chrome.idle` al quedar inactiva o bloqueada la compu.
+- Cada vez que se abre el botón, verifica la firma híbrida del archivo antes de mostrar cuentas. Como `chrome.storage` no conserva el orden de las claves, el resumen firmado se calcula sobre JSON canónico (claves ordenadas).
+- Completa solo si el host de la pestaña coincide exactamente con el guardado (sin `www.`) y la pestaña es https. Usa `activeTab` + `scripting`: no tiene permiso para leer ningún sitio hasta que la persona toca el botón.
+- Las llaves FIDO2 registradas en la web no sirven en la extensión (WebAuthn ata la credencial al origen); ahí se abre con frase + pendrive.
+
 ## Próximas fases
 
-- Sincronización automática entre dispositivos propios por QR en la red local, reutilizando la identidad y el formato de paquete.
 - Migrar a WebCrypto nativo (ML-KEM, ML-DSA) cuando los navegadores lo habiliten de forma estable.
