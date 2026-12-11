@@ -40,7 +40,7 @@ Cada forma de desbloqueo (ranura) deriva una clave que envuelve una copia de VK;
 ## Fuera de alcance (por ahora)
 
 - **Dispositivo comprometido con la bóveda abierta.** Ninguna app de usuario puede defenderse de un sistema operativo hackeado. Recomendación: abrir cuentas críticas solo desde una computadora actualizada.
-- **Ataques de canal lateral en JavaScript.** Se usan implementaciones auditadas, pero el navegador no garantiza tiempo constante ni borrado de memoria.
+- **Ataques de canal lateral en JavaScript.** Se usan bibliotecas conocidas y probadas con vectores (no todas tienen auditoría independiente), pero el navegador no garantiza tiempo constante ni borrado de memoria.
 - **Coacción.** Si alguien te obliga a abrir la bóveda, la criptografía no ayuda.
 
 ## Supuestos

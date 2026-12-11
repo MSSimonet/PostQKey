@@ -12,6 +12,7 @@ import { Passkeys } from './Passkeys';
 import { Share } from './Share';
 import { ReceiveFromDevice, SendToDevice } from './DeviceTransfer';
 import { ErrorBox, Screen, download } from './kit';
+import { Reauth } from './Reauth';
 
 const IDLE_MS = 2 * 60_000;
 
@@ -27,7 +28,8 @@ type View =
   | { name: 'share' }
   | { name: 'send-device' }
   | { name: 'receive-device' }
-  | { name: 'rotate'; queue: Entry[]; reasons: Map<string, string[]> };
+  | { name: 'rotate'; queue: Entry[]; reasons: Map<string, string[]> }
+  | { name: 'reauth'; action: string; then: () => void };
 
 export function App() {
   const [view, setView] = useState<View>({ name: 'loading' });
@@ -36,6 +38,8 @@ export function App() {
   const [breached, setBreached] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [staleOk, setStaleOk] = useState(false);
+  /** Operaciones que sacan datos de la bóveda: primero se confirma con la frase o la llave. */
+  const confirmThen = (action: string, then: () => void) => setView({ name: 'reauth', action, then });
 
   useEffect(() => {
     loadVault()
@@ -155,11 +159,18 @@ export function App() {
           onLock={lock}
           onKeys={() => setView({ name: 'keys' })}
           onPasskeys={() => setView({ name: 'passkeys' })}
-          onShare={() => setView({ name: 'share' })}
-          onSendDevice={() => setView({ name: 'send-device' })}
-          onExport={() => vault && download(`postqkey-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(vault.toFile(), null, 2), 'application/json')}
+          onShare={() => confirmThen('compartir cuentas', () => setView({ name: 'share' }))}
+          onSendDevice={() => confirmThen('pasar la bóveda a otro dispositivo', () => setView({ name: 'send-device' }))}
+          onExport={() =>
+            confirmThen('descargar una copia', () => {
+              if (vault) download(`postqkey-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(vault.toFile(), null, 2), 'application/json');
+              setView({ name: 'home' });
+            })
+          }
         />
       );
+    case 'reauth':
+      return <Reauth vault={vault!} action={view.action} onOk={view.then} onCancel={() => setView({ name: 'home' })} />;
     case 'keys':
       return <SecurityKeys vault={vault!} onChanged={() => persist(vault!)} onBack={() => setView({ name: 'home' })} />;
     case 'send-device':
@@ -169,6 +180,9 @@ export function App() {
         <ReceiveFromDevice
           onBack={() => setView({ name: 'welcome' })}
           onReceived={async (file) => {
+            if ((file.seq ?? 0) < lastSeenSeq(file.id)) {
+              throw new Error('Esta copia es más vieja que la última que abriste en este dispositivo. Pasala desde el dispositivo que tiene la versión más nueva.');
+            }
             await saveVault(file);
             rememberSeq(file.id, file.seq ?? 0);
             setView({ name: 'locked', file });

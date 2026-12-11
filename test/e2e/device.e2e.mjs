@@ -41,6 +41,9 @@ try {
   // A "escanea" el código de B y muestra los cuadros
   await a.getByText('Más opciones').click();
   await a.getByRole('button', { name: 'Pasar a otro dispositivo' }).click();
+  await a.getByRole('heading', { name: 'Confirmá que sos vos' }).waitFor();
+  await a.getByLabel('Tu frase secreta').fill(phrase);
+  await a.getByRole('button', { name: 'Confirmar', exact: true }).click();
   await a.getByText('No tengo cámara: pegar el código').click();
   await a.getByLabel('Código', { exact: true }).fill(offer);
   await a.getByRole('button', { name: 'Usar este código' }).click();

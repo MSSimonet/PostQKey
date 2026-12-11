@@ -30,7 +30,7 @@ describe('FIDO2 PRF', () => {
     const k2 = { prf: randomBytes(32), salt: randomBytes(32) };
     await vault.addSlot({ kind: 'fido2-prf', prfOutput: k1.prf }, 'Azul', { credentialId: 'cred-1', salt: toBase64(k1.salt) });
     await vault.addSlot({ kind: 'fido2-prf', prfOutput: k2.prf }, 'Respaldo', { credentialId: 'cred-2', salt: toBase64(k2.salt) });
-    const file = vault.toFile();
+    const file = vault.signedFile();
 
     const keys = fidoKeys(file);
     expect(keys.map((k) => k.credentialId)).toEqual(['cred-1', 'cred-2']);

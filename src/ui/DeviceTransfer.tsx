@@ -20,7 +20,8 @@ export function SendToDevice({ vault, onBack }: { vault: UnlockedVault; onBack: 
     (text: string) => {
       if (out) return;
       try {
-        setOut(createTransfer(text, vault.signedFile()));
+        // La copia ya guardada y firmada: firmar acá subía el contador sin guardar y dejaba dos archivos distintos con el mismo número.
+        setOut(createTransfer(text, vault.toFile()));
         setError(null);
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
@@ -101,7 +102,10 @@ export function ReceiveFromDevice({ onReceived, onBack }: { onReceived: (f: Vaul
         <>
           <p>3. Fijate que el otro dispositivo muestre exactamente estas palabras:</p>
           <p className="phrase" data-testid="receive-words">{result.words}</p>
-          <button className="primary" onClick={() => onReceived(result.file)}>
+          <button
+            className="primary"
+            onClick={() => onReceived(result.file).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))}
+          >
             Coinciden, guardar
           </button>
           <button className="link danger" onClick={onBack}>

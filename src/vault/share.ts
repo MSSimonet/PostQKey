@@ -28,9 +28,17 @@ export interface ContactCard {
 
 export type SharedEntry = Pick<Entry, 'title' | 'url' | 'username' | 'password' | 'notes'>;
 
+/**
+ * Versión 2: el nombre del remitente entra en el encabezado autenticado. En la versión 1 se podía cambiar
+ * el nombre que ve quien recibe sin invalidar la firma.
+ */
+export const SHARE_VERSION = 2 as const;
+const MAX_SHARED_ENTRIES = 500;
+const MAX_FIELD = 10_000;
+
 export interface SharePackage {
   format: 'postqkey-share';
-  version: 1;
+  version: typeof SHARE_VERSION;
   from: ContactCard;
   /** Huella de la persona destinataria, en base64. */
   to: string;
@@ -59,9 +67,9 @@ export function parseContactCard(data: unknown): ContactCard {
 
 export const contactWords = (c: ContactCard) => fingerprintWords(cardToPub(c));
 
-/** Encabezado autenticado: cualquier cambio en remitente, destinatario o fecha invalida el paquete. */
+/** Encabezado autenticado: cualquier cambio en remitente (claves o nombre), destinatario o fecha invalida el paquete. */
 const header = (p: Pick<SharePackage, 'format' | 'version' | 'from' | 'to' | 'createdAt'>) =>
-  `postqkey/v1/share|${p.version}|${toBase64(fingerprint(cardToPub(p.from)))}|${p.to}|${p.createdAt}`;
+  `postqkey/v2/share|${p.version}|${toBase64(fingerprint(cardToPub(p.from)))}|${JSON.stringify(String(p.from.name))}|${p.to}|${p.createdAt}`;
 
 const signedBytes = (p: Omit<SharePackage, 'sig'>) =>
   sha256(concat(utf8(header(p)), fromBase64(p.kemCt), fromBase64(p.nonce), fromBase64(p.ct)));
@@ -73,7 +81,7 @@ export function createShare(me: Identity, myName: string, recipient: ContactCard
   const { cipherText, sharedSecret } = encapsulate(cardToPub(recipient).kem);
   const key = hkdf(sharedSecret, cipherText, 'postqkey/v1/share-key');
   sharedSecret.fill(0);
-  const base = { format: 'postqkey-share' as const, version: 1 as const, from, to, createdAt };
+  const base = { format: 'postqkey-share' as const, version: SHARE_VERSION, from, to, createdAt };
   const payload = utf8(JSON.stringify({ entries }));
   const { nonce, ct } = seal(key, payload, header(base));
   key.fill(0);
@@ -87,10 +95,27 @@ export class ShareError extends Error {
   override name = 'ShareError';
 }
 
+/** Aunque la firma sea válida, quien manda puede ser malicioso: solo se aceptan textos, con límites. */
+function sanitizeEntries(data: unknown): SharedEntry[] {
+  if (!Array.isArray(data) || data.length > MAX_SHARED_ENTRIES) throw new ShareError('El paquete no tiene un formato válido.');
+  const text = (v: unknown) => {
+    if (typeof v !== 'string' || v.length > MAX_FIELD) throw new ShareError('El paquete no tiene un formato válido.');
+    return v;
+  };
+  return data.map((e: Record<string, unknown>) => {
+    if (!e || typeof e !== 'object') throw new ShareError('El paquete no tiene un formato válido.');
+    return { title: text(e.title), url: text(e.url), username: text(e.username), password: text(e.password), notes: text(e.notes) };
+  });
+}
+
 /** Verifica destinatario y firmas antes de descifrar. */
 export function openShare(me: Identity, data: unknown): { from: ContactCard; entries: SharedEntry[]; createdAt: string } {
   const p = data as SharePackage;
-  if (!p || p.format !== 'postqkey-share' || p.version !== 1 || !p.sig) throw new ShareError('El archivo no es un paquete compartido de PostQKey.');
+  if (!p || typeof p !== 'object' || p.format !== 'postqkey-share' || !p.sig) throw new ShareError('El archivo no es un paquete compartido de PostQKey.');
+  if (p.version !== SHARE_VERSION) throw new ShareError('Este paquete es de otra versión de PostQKey. Pedile a quien lo mandó que actualice y lo vuelva a crear.');
+  if (typeof p.to !== 'string' || typeof p.createdAt !== 'string' || typeof p.from?.name !== 'string') {
+    throw new ShareError('El archivo no es un paquete compartido de PostQKey.');
+  }
   const from = parseContactCard(p.from);
   if (p.to !== toBase64(fingerprint(me.pub))) throw new ShareError('Este paquete es para otra persona.');
   const sig = { ed: fromBase64(p.sig.ed), dsa: fromBase64(p.sig.dsa) };
@@ -99,14 +124,15 @@ export function openShare(me: Identity, data: unknown): { from: ContactCard; ent
   const ss = decapsulate(kemCt, me.kemSecret);
   const key = hkdf(ss, kemCt, 'postqkey/v1/share-key');
   ss.fill(0);
+  let parsed: { entries?: unknown };
   try {
     const pt = open(key, { nonce: fromBase64(p.nonce), ct: fromBase64(p.ct) }, header(p));
-    const { entries } = JSON.parse(new TextDecoder().decode(pt)) as { entries: SharedEntry[] };
+    parsed = JSON.parse(new TextDecoder().decode(pt)) as { entries?: unknown };
     pt.fill(0);
-    return { from, entries, createdAt: p.createdAt };
   } catch {
     throw new ShareError('No se pudo descifrar el paquete.');
   } finally {
     key.fill(0);
   }
+  return { from, entries: sanitizeEntries(parsed?.entries), createdAt: p.createdAt };
 }

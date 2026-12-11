@@ -23,13 +23,13 @@ Requiere Node.js 22. Para las pruebas de punta a punta hace falta Chrome o Chrom
 npm run lint && npm run typecheck && npm test && npm run build && npm run e2e
 ```
 
-CI corre lo mismo, más `npm audit` y CodeQL.
+CI corre lo mismo, más `npm audit` (CodeQL solo corre si el repositorio es público).
 
 ## Reglas del código
 
 - **TypeScript estricto**, sin `any` salvo justificación.
 - **Aleatoriedad solo con `crypto.getRandomValues`** (vía `randomBytes` / `randomInt`). Lint prohíbe `Math.random`.
-- **Nada de criptografía casera.** Se usan las bibliotecas auditadas de `@noble` / `@scure` y `hash-wasm`. Una primitiva nueva necesita vectores de prueba oficiales.
+- **Nada de criptografía casera.** Se usan `@noble` / `@scure` y `hash-wasm`, en versiones exactas. Una primitiva nueva necesita vectores de prueba oficiales.
 - **Separación de dominios:** toda etiqueta de HKDF, AAD o firma empieza con `postqkey/v1/` y no se reutiliza para otro propósito.
 - **Cambios de formato** del archivo de bóveda: subir la versión del formato, mantener la lectura de la anterior y agregar un test.
 - **Sin dependencias en tiempo de ejecución desde CDNs.** Cada dependencia nueva se justifica en el PR.

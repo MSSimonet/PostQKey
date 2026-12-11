@@ -53,7 +53,9 @@ export function split(secret: Uint8Array, shares: number, threshold: number): Sh
 export function combine(parts: Share[]): Uint8Array {
   if (parts.length < 2) throw new Error('se necesitan al menos 2 partes');
   const xs = new Set(parts.map((p) => p.x));
-  if (xs.size !== parts.length || xs.has(0)) throw new Error('partes repetidas o inválidas');
+  if (xs.size !== parts.length || parts.some((p) => !Number.isInteger(p.x) || p.x < 1 || p.x > 255)) {
+    throw new Error('partes repetidas o inválidas');
+  }
   const len = parts[0]!.y.length;
   if (parts.some((p) => p.y.length !== len)) throw new Error('las partes tienen largos distintos');
   const secret = new Uint8Array(len);
@@ -80,6 +82,8 @@ export function decodeShare(text: string): Share {
   const m = /^PQK1-(\d{1,3})-([0-9a-f]+)-([0-9a-f]{8})$/i.exec(text.trim().replace(/\s+/g, ''));
   if (!m) throw new Error('formato de parte inválido');
   const x = Number(m[1]);
+  // x vive en GF(256) sin el cero: 1 a 255. Sin este control, "PQK1-256-…" se truncaba a 0 al armar el checksum.
+  if (!Number.isInteger(x) || x < 1 || x > 255) throw new Error('formato de parte inválido');
   const y = fromHex(m[2]!);
   const body = concat(new Uint8Array([x]), y);
   if (toHex(sha256(body).slice(0, 4)) !== m[3]!.toLowerCase()) throw new Error('la parte tiene un error de tipeo');

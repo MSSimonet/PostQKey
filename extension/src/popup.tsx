@@ -6,11 +6,16 @@ import type { Entry } from '../../src/vault/types';
 import { getSessionKey, getVaultFile, lock, sameSite } from './session';
 import '../../src/ui/styles.css';
 
-/** Corre dentro de la página: completa el primer campo de contraseña visible y el usuario anterior a él. */
-function fill(username: string, password: string): boolean {
+/**
+ * Corre dentro de la página: completa el primer campo de contraseña visible y el usuario anterior a él.
+ * Antes vuelve a comprobar el origen: entre que se abrió el botón y el toque, la pestaña pudo navegar a otro sitio.
+ * Esta función se serializa y se inyecta, así que no puede usar nada de afuera.
+ */
+function fill(expectedOrigin: string, username: string, password: string): 'ok' | 'no-field' | 'wrong-site' {
+  if (location.origin !== expectedOrigin || window.top !== window) return 'wrong-site';
   const visible = (el: HTMLElement) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
   const pw = Array.from(document.querySelectorAll<HTMLInputElement>('input[type="password"]')).find(visible);
-  if (!pw) return false;
+  if (!pw) return 'no-field';
   const set = (el: HTMLInputElement, v: string) => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, v);
     el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -21,7 +26,7 @@ function fill(username: string, password: string): boolean {
   const user = candidates.filter((el) => el.compareDocumentPosition(pw) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
   if (user && username) set(user, username);
   set(pw, password);
-  return true;
+  return 'ok';
 }
 
 /** La pestaña normal activa más reciente (la que estaba mirando la persona al abrir el botón). */
@@ -84,8 +89,21 @@ function Popup() {
                   <button
                     className="entry"
                     onClick={async () => {
-                      const [r] = await chrome.scripting.executeScript({ target: { tabId: tab!.id! }, func: fill, args: [e.username, e.password] });
-                      setMsg(r?.result ? `Listo: se completó ${e.title}.` : 'No encontré un campo de contraseña en esta página.');
+                      // Revalidar justo antes de inyectar: la pestaña pudo cambiar de sitio desde que se abrió el botón.
+                      const now = await chrome.tabs.get(tab!.id!);
+                      if (!now.url || !sameSite(e.url, now.url) || new URL(now.url).origin !== new URL(tab!.url!).origin) {
+                        setMsg('La pestaña cambió de sitio. Cerrá y volvé a abrir PostQKey.');
+                        return;
+                      }
+                      const origin = new URL(now.url).origin;
+                      const [r] = await chrome.scripting.executeScript({ target: { tabId: tab!.id!, allFrames: false }, func: fill, args: [origin, e.username, e.password] });
+                      setMsg(
+                        r?.result === 'ok'
+                          ? `Listo: se completó ${e.title}.`
+                          : r?.result === 'wrong-site'
+                            ? 'La pestaña cambió de sitio. No se completó nada.'
+                            : 'No encontré un campo de contraseña en esta página.',
+                      );
                     }}
                   >
                     <span className="entry-title">Completar {e.title}</span>

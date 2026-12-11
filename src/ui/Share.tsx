@@ -22,6 +22,7 @@ export function Share(props: { vault: UnlockedVault; entries: Entry[]; onImport:
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [received, setReceived] = useState<{ from: ContactCard; entries: SharedEntry[] } | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [senderOk, setSenderOk] = useState(false);
   const me = props.vault.identity();
   const myWords = fingerprintWords(me.pub);
   const back = () => {
@@ -144,6 +145,7 @@ export function Share(props: { vault: UnlockedVault; entries: Entry[]; onImport:
             onChange={async (e) => {
               setError(null);
               setReceived(null);
+              setSenderOk(false);
               try {
                 const r = openShare(me, await readJson(e.target));
                 setReceived({ from: r.from, entries: r.entries });
@@ -156,10 +158,14 @@ export function Share(props: { vault: UnlockedVault; entries: Entry[]; onImport:
         {received && (
           <>
             <p>
-              Firmado por <b>{received.from.name || 'alguien'}</b>. Sus palabras de verificación son:
+              Dice venir de <b>{received.from.name || 'alguien'}</b>. Cualquiera puede poner un nombre: lo que prueba quién es son sus 6 palabras de
+              verificación:
             </p>
             <p className="phrase">{contactWords(received.from)}</p>
-            <p className="hint">Si no coinciden con las que te dio esa persona, no lo guardes.</p>
+            <label className="check">
+              <input type="checkbox" checked={senderOk} onChange={(e) => setSenderOk(e.target.checked)} />
+              Llamé a esa persona y me leyó estas mismas palabras
+            </label>
             <ul>
               {received.entries.map((e, i) => (
                 <li key={i}>{e.title}</li>
@@ -167,7 +173,7 @@ export function Share(props: { vault: UnlockedVault; entries: Entry[]; onImport:
             </ul>
             <button
               className="primary"
-              disabled={!!done}
+              disabled={!!done || !senderOk}
               onClick={async () => {
                 await props.onImport(received.entries, received.from.name);
                 setDone(`Se guardaron ${received.entries.length} cuenta(s) en tu bóveda.`);

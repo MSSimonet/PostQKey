@@ -6,12 +6,13 @@ import { type UnlockedVault, fidoKeys, parseKeyfile, unlockVault } from '../vaul
 import { evaluatePrf } from '../vault/fido';
 import { wipe } from '../crypto/bytes';
 import type { VaultFile } from '../vault/types';
-import { ErrorBox, Field, Screen } from './kit';
+import { ErrorBox, Field, Screen, download } from './kit';
 
 export function Unlock({ file, onOpen, onReset }: { file: VaultFile; onOpen: (v: UnlockedVault) => void; onReset: () => void }) {
   const needsKeyfile = file.slots.some((s) => s.kind === 'passphrase+keyfile');
   const keys = fidoKeys(file);
-  const [mode, setMode] = useState<'normal' | 'recovery'>('normal');
+  const [mode, setMode] = useState<'normal' | 'recovery' | 'reset'>('normal');
+  const [confirmText, setConfirmText] = useState('');
   const [phrase, setPhrase] = useState('');
   const [keyfile, setKeyfile] = useState<Uint8Array | null>(null);
   const [recovery, setRecovery] = useState('');
@@ -28,6 +29,29 @@ export function Unlock({ file, onOpen, onReset }: { file: VaultFile; onOpen: (v:
     } finally {
       setBusy(false);
     }
+  }
+
+  if (mode === 'reset') {
+    // Borrar es irreversible: si es la única copia, se pierden todas las contraseñas. Antes era un solo toque.
+    return (
+      <Screen
+        title="Borrar la bóveda de este dispositivo"
+        onBack={() => setMode('normal')}
+        help={<p>Esto borra la bóveda guardada en este dispositivo. Si no tenés otra copia, tus contraseñas se pierden para siempre. Antes de borrar, descargá una copia cifrada.</p>}
+      >
+        <p className="warning">Si esta es tu única copia, vas a perder todas tus contraseñas. No hay forma de recuperarlas.</p>
+        <button
+          className="primary"
+          onClick={() => download(`postqkey-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(file, null, 2), 'application/json')}
+        >
+          Descargar una copia cifrada primero
+        </button>
+        <Field label='Para borrar, escribí BORRAR' value={confirmText} onChange={setConfirmText} autoComplete="off" />
+        <button className="danger-button" disabled={confirmText.trim().toUpperCase() !== 'BORRAR'} onClick={onReset}>
+          Borrar la bóveda de este dispositivo
+        </button>
+      </Screen>
+    );
   }
 
   if (mode === 'recovery') {
@@ -137,7 +161,7 @@ export function Unlock({ file, onOpen, onReset }: { file: VaultFile; onOpen: (v:
       <button className="link" onClick={() => setMode('recovery')}>
         Perdí la frase o el pendrive
       </button>
-      <button className="link danger" onClick={onReset}>
+      <button className="link danger" onClick={() => setMode('reset')}>
         Empezar de cero en este dispositivo
       </button>
     </Screen>

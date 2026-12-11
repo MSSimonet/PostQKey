@@ -6,7 +6,7 @@
  * Agregar o quitar una ranura no recifra las entradas. VK solo existe en memoria mientras la bóveda está abierta.
  */
 import { open, seal } from '../crypto/aead';
-import { concat, fromBase64, randomBytes, toBase64, utf8, wipe } from '../crypto/bytes';
+import { concat, equalConstantTime, fromBase64, randomBytes, toBase64, utf8, wipe } from '../crypto/bytes';
 import { type Argon2Params, ARGON2_FLOOR, INFO, argon2id as defaultArgon2, assertParams, hkdf } from '../crypto/kdf';
 import { normalizePhrase, newRecoveryCode, recoveryCodeToEntropy } from '../crypto/words';
 import type { Entry, EntryRecord, NewEntry, SlotKind, SlotRecord, VaultFile } from './types';
@@ -61,9 +61,20 @@ export function fileDigest(f: VaultFile): Uint8Array {
 }
 
 export class TamperedFileError extends Error {
-  constructor() {
-    super('La firma del archivo no coincide: alguien lo modificó.');
+  constructor(message = 'La firma del archivo no coincide: alguien lo modificó.') {
+    super(message);
     this.name = 'TamperedFileError';
+  }
+}
+
+/**
+ * Un archivo sin firma se rechaza siempre. Si se aceptara, quien pueda escribir el archivo (la nube, el pendrive)
+ * borraría la firma y el contador y con eso podría quitar entradas o volver a versiones viejas sin que se note.
+ */
+export class UnsignedFileError extends TamperedFileError {
+  constructor() {
+    super('Este archivo no tiene firma. Puede ser una copia alterada o de una versión muy vieja de PostQKey.');
+    this.name = 'UnsignedFileError';
   }
 }
 
@@ -178,14 +189,21 @@ export async function createVault(opts: CreateOptions): Promise<Created> {
     await makeSlot(id, vk, { kind: 'recovery', entropy: recovery.entropy }, 'Kit de emergencia', kdf, argon2),
   ];
   const file: VaultFile = { format: 'postqkey-vault', version: 1, id, createdAt: now(), kdf, slots, entries: [] };
-  return { vault: new UnlockedVault(file, vk, argon2), recoveryWords: recovery.words, recoveryEntropy: recovery.entropy };
+  const vault = new UnlockedVault(file, vk, argon2);
+  // Firmada desde el primer momento: no existe ningún archivo legítimo sin firma.
+  vault.signedFile();
+  return { vault, recoveryWords: recovery.words, recoveryEntropy: recovery.entropy };
 }
 
 export function validateVaultFile(data: unknown): VaultFile {
   const f = data as VaultFile;
-  if (!f || f.format !== 'postqkey-vault' || f.version !== 1 || !Array.isArray(f.slots) || !Array.isArray(f.entries)) {
+  if (
+    !f || typeof f !== 'object' || f.format !== 'postqkey-vault' || f.version !== 1 || typeof f.id !== 'string' ||
+    !Array.isArray(f.slots) || !Array.isArray(f.entries) || !f.kdf || typeof f.kdf !== 'object'
+  ) {
     throw new Error('El archivo no es una bóveda de PostQKey válida.');
   }
+  if (f.seq !== undefined && (!Number.isSafeInteger(f.seq) || f.seq < 0)) throw new Error('El archivo no es una bóveda de PostQKey válida.');
   assertParams(f.kdf);
   return f;
 }
@@ -248,6 +266,28 @@ export class UnlockedVault {
     return this.#vk === null;
   }
 
+  /**
+   * Vuelve a pedir una forma de abrir antes de una operación sensible (exportar, compartir, pasar a otro
+   * dispositivo). Es correcta solo si desenvuelve exactamente la misma VK que está abierta.
+   */
+  async verifyCredentials(cred: Credentials, slotId?: string): Promise<boolean> {
+    const vk = this.#key();
+    for (const slot of this.#file.slots.filter((s) => s.kind === cred.kind && (!slotId || s.id === slotId))) {
+      const kek = await deriveKek(cred, fromBase64(slot.salt), this.#file.kdf, this.#argon2);
+      try {
+        const got = open(kek, { nonce: fromBase64(slot.nonce), ct: fromBase64(slot.wrapped) }, slotAad(this.#file.id, slot));
+        const ok = equalConstantTime(got, vk);
+        wipe(got);
+        if (ok) return true;
+      } catch {
+        // probar la siguiente ranura
+      } finally {
+        wipe(kek);
+      }
+    }
+    return false;
+  }
+
   #key(): Uint8Array {
     if (!this.#vk) throw new Error('La bóveda está bloqueada.');
     return this.#vk;
@@ -294,10 +334,10 @@ export class UnlockedVault {
     return this.toFile();
   }
 
-  /** Si el archivo está firmado, la firma tiene que ser válida con la identidad de esta misma bóveda. */
+  /** La firma es obligatoria y tiene que ser válida con la identidad de esta misma bóveda. */
   verifySignature(): void {
     const f = this.#file;
-    if (!f.signature) return;
+    if (!f.signature || !f.identity) throw new UnsignedFileError();
     const pub = this.identity().pub;
     const unsigned = { ...f, signature: undefined };
     const ok = verify({ ed: fromBase64(f.signature.ed), dsa: fromBase64(f.signature.dsa) }, fileDigest(unsigned), pub);

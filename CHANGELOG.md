@@ -2,6 +2,27 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), versiones [SemVer](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Seguridad
+- Auditoría interna completa ([docs/AUDITORIA-INTERNA.md](docs/AUDITORIA-INTERNA.md)): 13 hallazgos corregidos y 10 puntos abiertos documentados.
+- La firma del archivo de bóveda es obligatoria; un archivo sin firma se rechaza en la app y en la extensión.
+- Verificación Ed25519 estricta (RFC 8032), detectada con Wycheproof.
+- Se vuelve a pedir la frase o la llave antes de descargar una copia, compartir o pasar la bóveda a otro dispositivo.
+- Borrar la bóveda del dispositivo pide confirmación escrita y ofrece descargar una copia antes.
+- Compartir: el nombre del remitente queda autenticado (formato de paquete 2) y no se guarda sin confirmar las 6 palabras.
+- Extensión: revalida el sitio antes de completar, compara el puerto y avisa si se carga una copia más vieja.
+- Service worker: la página se busca primero en la red, así llegan las versiones nuevas.
+- Techo para los parámetros de Argon2id, índices de Shamir validados, bloqueo dentro de marcos.
+- GitHub Actions fijadas por hash, sin credenciales persistidas y sin scripts de instalación; versiones exactas para las bibliotecas criptográficas.
+
+### Agregado
+- Vectores de X-Wing y de Wycheproof (ML-KEM-768, ML-DSA-65, Ed25519, X25519, XChaCha20-Poly1305), y pruebas negativas y de propiedades.
+
+### Cambiado (incompatible)
+- Los paquetes compartidos del formato 1 ya no se aceptan: hay que crearlos de nuevo.
+- Las copias sin firma (anteriores a la 0.3.0) ya no abren; abrirlas una vez con la 0.5.0 las firma.
+
 ## [0.5.0] - 2026-12-11
 
 ### Agregado

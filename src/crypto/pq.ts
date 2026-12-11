@@ -16,6 +16,12 @@ import { hkdf } from './kdf';
 
 const SIG_CONTEXT = utf8('postqkey/v1/sig');
 
+/**
+ * Verificación Ed25519 estricta (RFC 8032, sección 5.1.7), no ZIP-215: rechaza codificaciones no canónicas de R
+ * y de la clave pública. @noble/curves es permisiva por defecto; Wycheproof (caso 151) lo detectó.
+ */
+export const ED25519_VERIFY_OPTS = { zip215: false } as const;
+
 export interface PublicIdentity {
   /** Clave pública X-Wing (1216 bytes). */
   kem: Uint8Array;
@@ -67,7 +73,7 @@ export function sign(msg: Uint8Array, id: Identity): HybridSignature {
 /** Las dos firmas tienen que ser válidas. Nunca lanza por firmas mal formadas: devuelve false. */
 export function verify(sig: HybridSignature, msg: Uint8Array, pub: Pick<PublicIdentity, 'ed' | 'dsa'>): boolean {
   try {
-    const okEd = ed25519.verify(sig.ed, concat(SIG_CONTEXT, msg), pub.ed);
+    const okEd = ed25519.verify(sig.ed, concat(SIG_CONTEXT, msg), pub.ed, ED25519_VERIFY_OPTS);
     const okDsa = ml_dsa65.verify(sig.dsa, msg, pub.dsa, { context: SIG_CONTEXT });
     return okEd && okDsa;
   } catch {

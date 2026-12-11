@@ -37,7 +37,9 @@ Cada entrada es un JSON cifrado con `XChaCha20-Poly1305(VK, nonce aleatorio de 2
 
 ## Vectores de prueba
 
-`test/vectors.test.ts` verifica HKDF (RFC 5869 caso 1), Argon2id (RFC 9106 §5.3, y la implementación WASM contra la de referencia) y XChaCha20-Poly1305 (draft-irtf-cfrg-xchacha A.3.1).
+`test/vectors.test.ts` verifica HKDF (RFC 5869 caso 1), Argon2id (RFC 9106 §5.3, y la implementación WASM contra la de referencia) y XChaCha20-Poly1305 (draft-irtf-cfrg-xchacha A.3.1). `test/official-vectors.test.ts` agrega los vectores del borrador de X-Wing y todos los casos de Wycheproof para ML-KEM-768, ML-DSA-65, Ed25519, X25519 y XChaCha20-Poly1305 ([fuentes](../test/vectors/README.md)).
+
+Ed25519 se verifica en modo estricto (RFC 8032 §5.1.7, no ZIP-215): una firma con R o clave pública no canónica se rechaza.
 
 ## Post-cuántica
 
@@ -51,9 +53,9 @@ Cada entrada es un JSON cifrado con `XChaCha20-Poly1305(VK, nonce aleatorio de 2
 
 La huella es `SHA-256("postqkey/v1/fingerprint" ‖ kem ‖ ed ‖ dsa)`, mostrada como 6 palabras (66 bits) para verificarla por teléfono.
 
-**Compartir cuentas.** `X-Wing.encapsulate(clave del destinatario)` → secreto compartido → `HKDF(secreto, sal = texto cifrado KEM, "postqkey/v1/share-key")` → XChaCha20-Poly1305 con AAD = remitente, destinatario y fecha. El paquete completo se firma con Ed25519 **y** ML-DSA-65; quien recibe verifica las dos antes de descifrar. Para leerlo hay que romper ML-KEM y X25519 a la vez.
+**Compartir cuentas.** `X-Wing.encapsulate(clave del destinatario)` → secreto compartido → `HKDF(secreto, sal = texto cifrado KEM, "postqkey/v1/share-key")` → XChaCha20-Poly1305 con AAD = huella y nombre del remitente, destinatario y fecha (formato de paquete 2). El paquete completo se firma con Ed25519 **y** ML-DSA-65; quien recibe verifica las dos antes de descifrar. Para leerlo hay que romper ML-KEM y X25519 a la vez.
 
-**Archivo firmado.** Cada guardado sube `seq` y firma `SHA-256(id, seq, kdf, ranuras, entradas, claves públicas)`. Al abrir, la app deriva la identidad desde la semilla cifrada, comprueba que coincide con las claves públicas del archivo y verifica la firma. Cada dispositivo recuerda el `seq` más alto visto y avisa si se importa una copia más vieja.
+**Archivo firmado.** Cada guardado sube `seq` y firma `SHA-256(id, seq, kdf, ranuras, entradas, claves públicas)`. Al abrir, la app deriva la identidad desde la semilla cifrada, comprueba que coincide con las claves públicas del archivo y verifica la firma. Un archivo sin firma se rechaza siempre. Cada dispositivo (y la extensión) recuerda el `seq` más alto visto y avisa si se importa una copia más vieja.
 
 ## Pasar la bóveda a otro dispositivo (QR)
 

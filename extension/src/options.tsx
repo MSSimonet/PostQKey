@@ -4,7 +4,7 @@ import { argon2InWorker } from '../../src/crypto/argon2-client';
 import { parseKeyfile, unlockVault, validateVaultFile, exportKeyForSession } from '../../src/vault/vault';
 import type { VaultFile } from '../../src/vault/types';
 import { ErrorBox, Field, Screen } from '../../src/ui/kit';
-import { UNLOCK_MINUTES, getVaultFile, lock, setSessionKey, setVaultFile } from './session';
+import { UNLOCK_MINUTES, getVaultFile, lastSeenSeq, lock, setSessionKey, setVaultFile } from './session';
 import '../../src/ui/styles.css';
 
 function Options() {
@@ -14,6 +14,7 @@ function Options() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [staleOk, setStaleOk] = useState(false);
   useEffect(() => {
     void getVaultFile().then(setFile);
   }, []);
@@ -39,6 +40,10 @@ function Options() {
             setError(null);
             try {
               const f = validateVaultFile(JSON.parse(await e.target.files![0]!.text()));
+              if ((f.seq ?? 0) < (await lastSeenSeq(f.id)) && !staleOk) {
+                setStaleOk(true);
+                throw new Error('Esta copia es más vieja que la que ya cargaste en este navegador. Si igual querés usarla, elegila de nuevo.');
+              }
               await setVaultFile(f);
               await lock();
               setFile(f);
