@@ -11,7 +11,7 @@ const KIND_LABEL = {
   'fido2-prf': 'Llave de seguridad',
 } as const;
 
-export function SecurityKeys({ vault, onChanged, onBack }: { vault: UnlockedVault; onChanged: () => Promise<void>; onBack: () => void }) {
+export function SecurityKeys({ vault, onChanged, onBack, onRekey }: { vault: UnlockedVault; onChanged: () => Promise<void>; onBack: () => void; onRekey: () => void }) {
   const [support, setSupport] = useState<PrfSupport>('unknown');
   const [label, setLabel] = useState('Mi llave');
   const [busy, setBusy] = useState(false);
@@ -101,6 +101,11 @@ export function SecurityKeys({ vault, onChanged, onBack }: { vault: UnlockedVaul
         </>
       )}
       <ErrorBox message={error} />
+      <h2>Si perdiste una llave, el pendrive o el kit</h2>
+      <p>Quitar una forma de abrir no alcanza si alguien tiene una copia vieja del archivo. "Recifrar todo" cambia la clave interna de la bóveda, te da un kit de emergencia nuevo y quita las llaves (después las volvés a registrar).</p>
+      <button className="secondary" onClick={onRekey}>
+        Recifrar todo
+      </button>
     </Screen>
   );
 }

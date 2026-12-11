@@ -75,7 +75,7 @@ describe('Palabras', () => {
 });
 
 describe('Bóveda', () => {
-  const passphrase = 'ábaco cometa nube faro trigo luna';
+  const passphrase = 'ábaco cometa nube faro trigo luna mar sol';
   const kdf = ARGON2_FLOOR;
 
   it('se abre con frase + pendrive y no con la frase sola', async () => {
@@ -84,7 +84,7 @@ describe('Bóveda', () => {
     vault.add({ title: 'Booking', username: 'yo', password: 'vieja', url: 'https://booking.com', notes: '', tier: 'guided', usesPasskey: false });
     const file = vault.signedFile();
 
-    const reopened = await unlockVault(file, { kind: 'passphrase+keyfile', passphrase: 'ABACO cometa nube faro trigo luna', keyfile: parseKeyfile(kf.text) }, fastArgon2);
+    const reopened = await unlockVault(file, { kind: 'passphrase+keyfile', passphrase: 'ABACO cometa nube faro trigo luna mar sol', keyfile: parseKeyfile(kf.text) }, fastArgon2);
     expect(reopened.list()[0]!.password).toBe('vieja');
 
     await expect(unlockVault(file, { kind: 'passphrase', passphrase }, fastArgon2)).rejects.toBeInstanceOf(WrongCredentialsError);

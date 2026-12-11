@@ -6,6 +6,7 @@ import { type UnlockedVault, fidoKeys, parseKeyfile, unlockVault } from '../vaul
 import { evaluatePrf } from '../vault/fido';
 import { wipe } from '../crypto/bytes';
 import type { VaultFile } from '../vault/types';
+import { lastSeenSeq } from '../vault/storage';
 import { ErrorBox, Field, Screen, download } from './kit';
 
 export function Unlock({ file, onOpen, onReset }: { file: VaultFile; onOpen: (v: UnlockedVault) => void; onReset: () => void }) {
@@ -13,6 +14,21 @@ export function Unlock({ file, onOpen, onReset }: { file: VaultFile; onOpen: (v:
   const keys = fidoKeys(file);
   const [mode, setMode] = useState<'normal' | 'recovery' | 'reset'>('normal');
   const [confirmText, setConfirmText] = useState('');
+  const seq = file.seq ?? 0;
+  const older = seq < lastSeenSeq(file.id);
+  const copyInfo = (
+    <>
+      <p className="hint" data-testid="copy-info">
+        Copia número {seq}
+        {file.savedAt ? `, guardada el ${new Date(file.savedAt).toLocaleString('es-AR', { dateStyle: 'long', timeStyle: 'short' })}` : ''}.
+      </p>
+      {older && (
+        <p className="warning" role="alert">
+          Esta copia es más vieja que la última que abriste en este dispositivo. Puede faltarte lo que guardaste después.
+        </p>
+      )}
+    </>
+  );
   const [phrase, setPhrase] = useState('');
   const [keyfile, setKeyfile] = useState<Uint8Array | null>(null);
   const [recovery, setRecovery] = useState('');
@@ -87,11 +103,12 @@ export function Unlock({ file, onOpen, onReset }: { file: VaultFile; onOpen: (v:
       title="Abrir mi bóveda"
       help={
         <p>
-          {keys.length > 0 ? 'Conectá tu llave de seguridad y tocá "Abrir con mi llave". También podés usar tu frase. ' : ''}Escribí tu frase de 6 palabras{needsKeyfile ? ', conectá el pendrive y elegí el archivo postqkey.key' : ''}. Si perdiste algo, usá el kit
+          {keys.length > 0 ? 'Conectá tu llave de seguridad y tocá "Abrir con mi llave". También podés usar tu frase. ' : ''}Escribí tu frase{needsKeyfile ? ', conectá el pendrive y elegí el archivo postqkey.key' : ''}. Si perdiste algo, usá el kit
           de emergencia.
         </p>
       }
     >
+      {copyInfo}
       {keys.length > 0 && (
         <>
           <button

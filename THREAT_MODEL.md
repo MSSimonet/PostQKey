@@ -20,7 +20,7 @@ Cada forma de desbloqueo (ranura) deriva una clave que envuelve una copia de VK;
 | Archivo manipulado con parámetros débiles | La app rechaza Argon2id por debajo del piso (64 MiB, 3 pasadas) | Ninguno |
 | Intercambio o reversión de entradas | AAD = id de bóveda + id de entrada + revisión | Ninguno |
 | Copia vieja del archivo completo | Archivo firmado (Ed25519 + ML-DSA-65) con contador; el dispositivo recuerda el más alto visto y avisa | Un dispositivo nuevo, que nunca vio la bóveda, no puede saber cuál es la última |
-| Impostor que manda su tarjeta en lugar de la de tu contacto | Huella de 6 palabras confirmada por teléfono antes de compartir | Bajo si se confirma de verdad |
+| Impostor que manda su tarjeta en lugar de la de tu contacto | Huella de 12 palabras confirmada por teléfono antes de compartir | Bajo si se confirma de verdad |
 | Paquete compartido interceptado o alterado | X-Wing hacia la clave del destinatario + firma híbrida verificada antes de descifrar | Ninguno práctico |
 | Phishing de la frase | La frase solo se escribe en la app; passkeys y la llave FIDO2 están atadas al dominio | Medio mientras se use solo frase |
 | Copia del pendrive sin que lo sepas | La frase sigue siendo necesaria | Medio; se elimina con una llave FIDO2 |

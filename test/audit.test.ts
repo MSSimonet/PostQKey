@@ -7,19 +7,19 @@ import { argon2id as nobleArgon2id } from '@noble/hashes/argon2.js';
 import { open, seal } from '../src/crypto/aead';
 import { fromBase64, fromHex, randomBytes, randomInt, toBase64, toHex, utf8 } from '../src/crypto/bytes';
 import { ARGON2_CEILING, ARGON2_FLOOR, assertParams } from '../src/crypto/kdf';
-import { identityFromSeed } from '../src/crypto/pq';
+import { fingerprintWords, identityFromSeed, sign } from '../src/crypto/pq';
 import { combine, decodeShare, encodeShare, split } from '../src/crypto/shamir';
 import { contactCard, createShare, openShare } from '../src/vault/share';
 import { Receiver, createTransfer, newOffer } from '../src/vault/transfer';
 import type { VaultFile } from '../src/vault/types';
 import {
-  type Argon2Fn, TamperedFileError, UnsignedFileError, canonicalJson, createVault, newKeyfile, unlockVault, unlockWithRecoveryWords,
-  validateVaultFile,
+  type Argon2Fn, TamperedFileError, UnsignedFileError, WrongCredentialsError, canonicalJson, createVault, fileDigest, newKeyfile, unlockVault,
+  unlockWithRecoveryWords, validateVaultFile,
 } from '../src/vault/vault';
 import { sameSite } from '../extension/src/session';
 
 const fastArgon2: Argon2Fn = async (pw, salt) => nobleArgon2id(pw, salt, { t: 1, m: 64, p: 1, dkLen: 32 });
-const passphrase = 'uno dos tres cuatro cinco seis';
+const passphrase = 'uno dos tres cuatro cinco seis siete ocho';
 const entry = (title: string) => ({ title, username: 'u', password: `clave-${title}`, url: 'a.com', notes: '', tier: 'guided' as const, usesPasskey: false });
 
 async function signedVault() {
@@ -291,5 +291,91 @@ describe('primitivas: propiedades', () => {
     const b = { c: { d: true, e: null }, a: [{ x: 'z', y: 2 }], b: 1 };
     expect(canonicalJson(a)).toBe(canonicalJson(b));
     expect(canonicalJson({ a: undefined, b: 1 })).toBe(canonicalJson({ b: 1 }));
+  });
+});
+
+describe('A-4: huella de 12 palabras', () => {
+  it('son 12 palabras (132 bits) y cambian con cualquier byte de la clave X25519', () => {
+    const id = identityFromSeed(randomBytes(32));
+    const words = fingerprintWords(id.pub);
+    expect(words.split(' ')).toHaveLength(12);
+    const kem = id.pub.kem.slice();
+    kem[kem.length - 1]! ^= 1;
+    expect(fingerprintWords({ ...id.pub, kem })).not.toBe(words);
+  });
+});
+
+describe('A-7: sin pendrive, al menos 8 palabras', () => {
+  it('rechaza una frase de 6 palabras sin pendrive y la acepta con pendrive', async () => {
+    const six = 'uno dos tres cuatro cinco seis';
+    await expect(createVault({ passphrase: six, kdf: ARGON2_FLOOR, argon2: fastArgon2 })).rejects.toThrow(/8 palabras/);
+    await expect(createVault({ passphrase: six, keyfile: newKeyfile().bytes, kdf: ARGON2_FLOOR, argon2: fastArgon2 })).resolves.toBeDefined();
+  });
+});
+
+describe('A-9: formato de firma 2', () => {
+  it('la firma cubre formato, versión y fechas; no se puede bajar al formato 1', async () => {
+    const { file, recoveryWords } = await signedVault();
+    expect(file.sigVersion).toBe(2);
+    expect(file.savedAt).toBeDefined();
+    for (const f of [
+      { ...file, createdAt: '2020-01-01T00:00:00.000Z' },
+      { ...file, savedAt: '2030-01-01T00:00:00.000Z' },
+      { ...file, sigVersion: undefined },
+    ]) {
+      await expect(unlockWithRecoveryWords(f, recoveryWords, fastArgon2)).rejects.toBeInstanceOf(TamperedFileError);
+    }
+  });
+  it('una copia firmada con el formato 1 (versiones anteriores) sigue abriendo', async () => {
+    const { vault, recoveryWords } = await signedVault();
+    const legacy = vault.toFile();
+    delete legacy.sigVersion;
+    delete legacy.savedAt;
+    delete legacy.signature;
+    const s = sign(fileDigest(legacy), vault.identity());
+    legacy.signature = { ed: toBase64(s.ed), dsa: toBase64(s.dsa) };
+    const reopened = await unlockWithRecoveryWords(legacy, recoveryWords, fastArgon2);
+    expect(reopened.list()).toHaveLength(2);
+    expect(reopened.signedFile().sigVersion).toBe(2);
+  });
+});
+
+describe('A-1: recifrar todo', () => {
+  it('cambia la VK: entradas e identidad intactas, kit viejo y llaves fuera, frase sigue andando', async () => {
+    const kf = newKeyfile();
+    const { vault, recoveryWords } = await createVault({ passphrase, keyfile: kf.bytes, kdf: ARGON2_FLOOR, argon2: fastArgon2 });
+    vault.add(entry('A'));
+    await vault.addSlot({ kind: 'fido2-prf', prfOutput: randomBytes(32) }, 'Llave', { credentialId: 'c' });
+    const before = vault.signedFile();
+    const oldVk = vault.exportKey();
+    const words = fingerprintWords(vault.identity().pub);
+
+    const fresh = await vault.rekey({ kind: 'passphrase+keyfile', passphrase, keyfile: kf.bytes });
+    const after = vault.signedFile();
+
+    expect(after.slots.map((s) => s.kind).sort()).toEqual(['passphrase+keyfile', 'recovery']);
+    expect(vault.list().map((e) => e.password)).toEqual(['clave-A']);
+    expect(fingerprintWords(vault.identity().pub)).toBe(words);
+    expect(vault.exportKey()).not.toEqual(oldVk);
+
+    await expect(unlockWithRecoveryWords(after, recoveryWords, fastArgon2)).rejects.toBeInstanceOf(WrongCredentialsError);
+    expect((await unlockWithRecoveryWords(after, fresh.words, fastArgon2)).list()).toHaveLength(1);
+    const reopened = await unlockVault(after, { kind: 'passphrase+keyfile', passphrase, keyfile: kf.bytes }, fastArgon2);
+    expect(fingerprintWords(reopened.identity().pub)).toBe(words);
+
+    // La VK vieja no descifra nada de lo nuevo.
+    const rec = after.entries[0]!;
+    expect(() => open(oldVk, { nonce: fromBase64(rec.nonce), ct: fromBase64(rec.ct) }, `postqkey/v1/entry|${after.id}|${rec.id}|${rec.rev}`)).toThrow();
+    // La copia vieja sigue abriendo con lo de antes (por eso hay que borrarla): queda documentado.
+    expect((await unlockWithRecoveryWords(before, recoveryWords, fastArgon2)).id).toBe(before.id);
+  });
+  it('con la frase equivocada no cambia nada', async () => {
+    const { vault } = await signedVault();
+    const before = vault.toFile();
+    await expect(vault.rekey({ kind: 'passphrase', passphrase: 'otra frase de ocho palabras que no es esta' })).rejects.toBeInstanceOf(
+      WrongCredentialsError,
+    );
+    expect(vault.toFile()).toEqual(before);
+    expect(vault.list()).toHaveLength(2);
   });
 });

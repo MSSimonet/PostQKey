@@ -12,6 +12,9 @@ const TOTAL = 4;
 export function Create({ onDone, onCancel }: { onDone: (v: UnlockedVault) => void; onCancel: () => void }) {
   const [step, setStep] = useState<Step>('phrase');
   const [phrase, setPhrase] = useState(() => generatePassphrase(6));
+  /** Sin pendrive, la frase es lo único que protege la bóveda: pasa a 8 palabras (88 bits). */
+  const [noUsb, setNoUsb] = useState(false);
+  const words = noUsb ? 8 : 6;
   const [wrote, setWrote] = useState(false);
   const [keyfile, setKeyfile] = useState<ReturnType<typeof newKeyfile> | null>(null);
   const [vault, setVault] = useState<UnlockedVault | null>(null);
@@ -25,19 +28,31 @@ export function Create({ onDone, onCancel }: { onDone: (v: UnlockedVault) => voi
       <Screen
         title="Esta es tu frase secreta"
         step={{ current: 1, total: TOTAL }}
-        onBack={onCancel}
+        onBack={
+          noUsb
+            ? () => {
+                setNoUsb(false);
+                setPhrase(generatePassphrase(6));
+                setWrote(false);
+                setStep('usb');
+              }
+            : onCancel
+        }
         help={<p>La frase abre tu bóveda. La eligió la app al azar porque así es mucho más difícil de adivinar. Anotala en un papel, con letra clara, y guardalo en casa.</p>}
       >
+        {noUsb && (
+          <p className="warning">Como no vas a usar pendrive, tu frase tiene que ser más larga: ahora son 8 palabras. Anotá esta frase nueva.</p>
+        )}
         <p className="phrase" aria-live="polite">{phrase}</p>
         <p>Anotala en papel ahora. Sin esta frase no se puede abrir la bóveda.</p>
-        <button className="secondary" onClick={() => setPhrase(generatePassphrase(6))}>
+        <button className="secondary" onClick={() => setPhrase(generatePassphrase(words))}>
           Darme otra frase
         </button>
         <label className="check">
           <input type="checkbox" checked={wrote} onChange={(e) => setWrote(e.target.checked)} />
           Ya la anoté en papel
         </label>
-        <button className="primary" disabled={!wrote} onClick={() => setStep('usb')}>
+        <button className="primary" disabled={!wrote} onClick={() => setStep(noUsb ? 'confirm' : 'usb')}>
           Seguir
         </button>
       </Screen>
@@ -77,7 +92,10 @@ export function Create({ onDone, onCancel }: { onDone: (v: UnlockedVault) => voi
           className="link"
           onClick={() => {
             setKeyfile(null);
-            setStep('confirm');
+            setNoUsb(true);
+            setPhrase(generatePassphrase(8));
+            setWrote(false);
+            setStep('phrase');
           }}
         >
           No tengo pendrive ahora (menos seguro)
@@ -92,8 +110,8 @@ export function Create({ onDone, onCancel }: { onDone: (v: UnlockedVault) => voi
       <Screen
         title="Escribí tu frase para confirmar"
         step={{ current: 3, total: TOTAL }}
-        onBack={step === 'confirm' ? () => setStep('usb') : undefined}
-        help={<p>Escribí las 6 palabras que anotaste, separadas por un espacio. No importan las mayúsculas ni las tildes.</p>}
+        onBack={step === 'confirm' ? () => setStep(noUsb ? 'phrase' : 'usb') : undefined}
+        help={<p>Escribí las {words} palabras que anotaste, separadas por un espacio. No importan las mayúsculas ni las tildes.</p>}
       >
         <Field label="Tu frase" value={typed} onChange={setTyped} autoComplete="off" />
         <ErrorBox message={error} />
@@ -140,13 +158,13 @@ export function Create({ onDone, onCancel }: { onDone: (v: UnlockedVault) => voi
   );
 }
 
-function KitScreen(props: { kit: { words: string; shares: string[] | null }; onSplit: () => void; onDone: () => void }) {
+export function KitScreen(props: { kit: { words: string; shares: string[] | null }; onSplit: () => void; onDone: () => void; inCreate?: boolean }) {
   const [saved, setSaved] = useState(false);
   const words = props.kit.words.split(' ');
   return (
     <Screen
       title="Tu kit de emergencia"
-      step={{ current: 4, total: TOTAL, label: 'Paso 4 de 4, el último' }}
+      step={props.inCreate === false ? undefined : { current: 4, total: TOTAL, label: 'Paso 4 de 4, el último' }}
       help={
         <p>
           Imprimí esta hoja o copiá las palabras a mano. Guardala lejos de la computadora. Si elegís repartirla, cada parte va a un lugar distinto:

@@ -19,11 +19,17 @@ async function newPerson() {
   page.on('pageerror', (e) => page.errors.push(String(e)));
   await page.goto('http://localhost:4175/');
   await page.getByRole('button', { name: 'Crear mi bóveda' }).click();
-  const phrase = (await page.locator('.phrase').textContent()).trim();
+  let phrase = (await page.locator('.phrase').textContent()).trim();
   page.phrase = phrase;
   await page.getByLabel('Ya la anoté en papel').check();
   await page.getByRole('button', { name: 'Seguir' }).click();
   await page.getByRole('button', { name: /No tengo pendrive/ }).click();
+  // sin pendrive la frase pasa a 8 palabras: hay que anotar la nueva
+  phrase = (await page.locator('.phrase').textContent()).trim();
+  page.phrase = phrase;
+  assert.equal(phrase.split(' ').length, 8, 'sin pendrive, 8 palabras');
+  await page.getByLabel('Ya la anoté en papel').check();
+  await page.getByRole('button', { name: 'Seguir' }).click();
   await page.getByLabel('Tu frase').fill(phrase);
   await page.getByRole('button', { name: 'Crear mi bóveda' }).click();
   await page.getByLabel('Ya lo imprimí o lo anoté').check({ timeout: 60_000 });
@@ -69,7 +75,7 @@ try {
   await openShare(ana);
   await ana.getByRole('button', { name: 'Compartir cuentas' }).click();
   await ana.getByLabel('1. Tarjeta de contacto de la otra persona').setInputFiles(card);
-  assert.equal((await ana.locator('.phrase').textContent()).trim(), beaWords, 'Ana ve las mismas 6 palabras que Bea');
+  assert.equal((await ana.locator('.phrase').textContent()).trim(), beaWords, 'Ana ve las mismas 12 palabras que Bea');
   await ana.getByLabel('Las palabras coinciden').check();
   await ana.getByLabel('Netflix familiar').check();
   await ana.getByLabel('Tu nombre (lo va a ver quien reciba)').fill('Ana');

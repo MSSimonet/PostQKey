@@ -86,12 +86,18 @@ export function fingerprint(pub: PublicIdentity): Uint8Array {
   return sha256(concat(utf8('postqkey/v1/fingerprint'), pub.kem, pub.ed, pub.dsa));
 }
 
-/** Huella en 6 palabras (66 bits), para confirmarla por teléfono o en persona antes de compartir. */
+/**
+ * Huella en 12 palabras (132 bits), para confirmarla por teléfono o en persona antes de compartir.
+ * Con 6 palabras (66 bits) un atacante con muchos recursos podía fabricar una tarjeta con la misma huella
+ * variando la parte X25519 de su clave (unas 2^66 operaciones). Con 132 bits eso queda fuera de alcance.
+ */
+export const FINGERPRINT_WORDS = 12;
+
 export function fingerprintWords(pub: PublicIdentity): string {
   const fp = fingerprint(pub);
   let bits = '';
-  for (const b of fp.slice(0, 9)) bits += b.toString(2).padStart(8, '0');
-  return Array.from({ length: 6 }, (_, i) => wordlist[parseInt(bits.slice(i * 11, i * 11 + 11), 2)]!).join(' ');
+  for (const b of fp) bits += b.toString(2).padStart(8, '0');
+  return Array.from({ length: FINGERPRINT_WORDS }, (_, i) => wordlist[parseInt(bits.slice(i * 11, i * 11 + 11), 2)]!).join(' ');
 }
 
 /** Par X-Wing efímero, para una sola transferencia. */

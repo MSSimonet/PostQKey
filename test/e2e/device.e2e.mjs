@@ -17,10 +17,15 @@ try {
   // A: bóveda con dos cuentas
   await a.goto('http://localhost:4176/');
   await a.getByRole('button', { name: 'Crear mi bóveda' }).click();
-  const phrase = (await a.locator('.phrase').textContent()).trim();
+  let phrase = (await a.locator('.phrase').textContent()).trim();
   await a.getByLabel('Ya la anoté en papel').check();
   await a.getByRole('button', { name: 'Seguir' }).click();
   await a.getByRole('button', { name: /No tengo pendrive/ }).click();
+  // sin pendrive la frase pasa a 8 palabras: hay que anotar la nueva
+  phrase = (await a.locator('.phrase').textContent()).trim();
+  assert.equal(phrase.split(' ').length, 8, 'sin pendrive, 8 palabras');
+  await a.getByLabel('Ya la anoté en papel').check();
+  await a.getByRole('button', { name: 'Seguir' }).click();
   await a.getByLabel('Tu frase').fill(phrase);
   await a.getByRole('button', { name: 'Crear mi bóveda' }).click();
   await a.getByLabel('Ya lo imprimí o lo anoté').check({ timeout: 60_000 });

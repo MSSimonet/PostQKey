@@ -5,7 +5,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/), v
 ## [Sin publicar]
 
 ### Seguridad
-- Auditoría interna completa ([docs/AUDITORIA-INTERNA.md](docs/AUDITORIA-INTERNA.md)): 13 hallazgos corregidos y 10 puntos abiertos documentados.
+- Auditoría interna completa ([docs/AUDITORIA-INTERNA.md](docs/AUDITORIA-INTERNA.md)): 18 hallazgos corregidos y 5 puntos abiertos documentados.
+- "Recifrar todo": nueva clave de bóveda y kit de emergencia nuevo, para cuando se pierde una llave, el pendrive o el kit.
+- Huella de contacto de 12 palabras (132 bits) en lugar de 6.
+- Sin pendrive, la frase tiene 8 palabras.
+- Formato de firma 2: cubre también formato, versión y fechas.
+- La pantalla de abrir muestra el número y la fecha de la copia y avisa si es más vieja que la última vista.
+- Al bloquear se intenta borrar del portapapeles una clave copiada.
 - La firma del archivo de bóveda es obligatoria; un archivo sin firma se rechaza en la app y en la extensión.
 - Verificación Ed25519 estricta (RFC 8032), detectada con Wycheproof.
 - Se vuelve a pedir la frase o la llave antes de descargar una copia, compartir o pasar la bóveda a otro dispositivo.

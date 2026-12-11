@@ -40,7 +40,7 @@ El nombre viene de *post-quantum key*: el cifrado simétrico de 256 bits ya resi
 ## Qué hace
 
 ### Desbloqueo fuerte sin comprar nada
-- **Frase de 6 palabras + archivo de llave en un pendrive.** La frase la genera la app (66 bits) y se estira con **Argon2id** calibrado en cada dispositivo; el archivo suma 256 bits.
+- **Frase de 6 palabras + archivo de llave en un pendrive.** La frase la genera la app (66 bits) y se estira con **Argon2id** calibrado en cada dispositivo; el archivo suma 256 bits. Sin pendrive, la frase es de 8 palabras (88 bits).
 - **Llave de seguridad FIDO2** (YubiKey o similar) con la extensión **WebAuthn PRF**: la bóveda se abre tocando la llave. Se puede registrar una segunda de respaldo.
 - **Ranuras al estilo LUKS:** agregar o quitar un método de desbloqueo no recifra ningún dato.
 - **Kit de emergencia** de 24 palabras, que se puede repartir con **Shamir 2 de 3** entre personas de confianza.
@@ -52,7 +52,7 @@ El nombre viene de *post-quantum key*: el cifrado simétrico de 256 bits ya resi
 - **Chequeo de filtraciones privado** con k-anonimato: solo salen 5 caracteres de una huella SHA-1.
 
 ### Compartir y sincronizar, con criptografía post-cuántica
-- **Compartir cuentas** con alguien de confianza en un paquete cifrado con **X-Wing (X25519 + ML-KEM-768)** y firmado con **Ed25519 + ML-DSA-65**. Antes, las dos personas confirman por teléfono una huella de 6 palabras.
+- **Compartir cuentas** con alguien de confianza en un paquete cifrado con **X-Wing (X25519 + ML-KEM-768)** y firmado con **Ed25519 + ML-DSA-65**. Antes, las dos personas confirman por teléfono una huella de 12 palabras.
 - **Pasar la bóveda a otro dispositivo tuyo por QR**, sin nube ni red, hacia una clave X-Wing efímera y con 4 palabras de verificación.
 - **Archivo de bóveda firmado** con un contador: una copia vieja o modificada se detecta al abrirla.
 
@@ -66,7 +66,7 @@ El nombre viene de *post-quantum key*: el cifrado simétrico de 256 bits ya resi
 | :---: | :---: | :---: | :---: |
 | <img src="docs/img/1-frase.png" width="190" alt="Pantalla con la frase de 6 palabras generada al azar"> | <img src="docs/img/3-semaforo.png" width="190" alt="Lista de cuentas con semáforo rojo, amarillo y verde"> | <img src="docs/img/5-rotar-progreso.png" width="190" alt="Cambio de clave de una cuenta, 1 de 3 listas"> | <img src="docs/img/8-oscuro.png" width="190" alt="La lista de cuentas en modo oscuro"> |
 | **Llave FIDO2** | **Compartir** | **QR entre dispositivos** | **Extensión** |
-| <img src="docs/img/10-abrir-con-llave.png" width="190" alt="Abrir la bóveda con la llave de seguridad"> | <img src="docs/img/11-compartir.png" width="190" alt="Compartir cuentas tras confirmar 6 palabras"> | <img src="docs/img/13-qr-animado.png" width="190" alt="QR animado para pasar la bóveda a otro dispositivo"> | <img src="docs/img/15-extension-popup.png" width="190" alt="Botón de la extensión ofreciendo la cuenta del sitio actual"> |
+| <img src="docs/img/10-abrir-con-llave.png" width="190" alt="Abrir la bóveda con la llave de seguridad"> | <img src="docs/img/11-compartir.png" width="190" alt="Compartir cuentas tras confirmar 12 palabras"> | <img src="docs/img/13-qr-animado.png" width="190" alt="QR animado para pasar la bóveda a otro dispositivo"> | <img src="docs/img/15-extension-popup.png" width="190" alt="Botón de la extensión ofreciendo la cuenta del sitio actual"> |
 
 ## Cómo funciona
 

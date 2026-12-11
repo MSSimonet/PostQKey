@@ -4,7 +4,7 @@ Autoevaluación de PostQKey 0.5.0, actualizada con la [auditoría interna](AUDIT
 
 > No es una auditoría externa. Es la revisión del propio proyecto, con evidencia enlazada para que cualquiera pueda verificarla.
 
-**Resumen:** 16 controles cumplidos, 4 parciales, 4 que no aplican a una app web. La primera revisión corrigió 3 problemas (abajo); la auditoría interna corrigió 13 más y deja 10 puntos abiertos, detallados en [AUDITORIA-INTERNA.md](AUDITORIA-INTERNA.md).
+**Resumen:** 16 controles cumplidos, 4 parciales, 4 que no aplican a una app web. La primera revisión corrigió 3 problemas (abajo); la auditoría interna corrigió 18 más y deja 5 puntos abiertos, detallados en [AUDITORIA-INTERNA.md](AUDITORIA-INTERNA.md).
 
 ## Hallazgos corregidos en esta revisión
 
@@ -84,6 +84,6 @@ Estado: ✅ cumple · 🟡 parcial · ➖ no aplica
 
 ## Próximos pasos
 
-1. Resolver los puntos abiertos de la [auditoría interna](AUDITORIA-INTERNA.md#puntos-abiertos), empezando por "Recifrar todo" (A-1).
+1. Resolver los puntos abiertos de la [auditoría interna](AUDITORIA-INTERNA.md#puntos-abiertos), empezando por la reversión entre dispositivos (A-2).
 2. Aviso de versión nueva disponible (CODE-2).
 3. Revisión externa independiente, que incluya @noble/post-quantum y hash-wasm.

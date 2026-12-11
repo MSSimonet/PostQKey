@@ -1,7 +1,7 @@
 /**
  * Compartir cuentas con alguien de confianza, con criptografía híbrida post-cuántica.
  *
- *   1. La otra persona te pasa su "tarjeta de contacto" (claves públicas) y confirman la huella en 6 palabras.
+ *   1. La otra persona te pasa su "tarjeta de contacto" (claves públicas) y confirman la huella en 12 palabras.
  *   2. Encapsulás un secreto con X-Wing hacia su clave, derivás una clave con HKDF y cifrás con XChaCha20-Poly1305.
  *   3. Firmás el paquete con Ed25519 + ML-DSA-65. Quien lo recibe verifica las dos firmas antes de descifrar.
  *

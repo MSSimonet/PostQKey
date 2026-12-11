@@ -25,7 +25,7 @@ describe('FIDO2 PRF', () => {
   });
 
   it('dos llaves registradas abren la misma bóveda, cada una solo con su propia salida PRF', async () => {
-    const { vault } = await createVault({ passphrase: 'uno dos tres cuatro cinco seis', kdf: ARGON2_FLOOR, argon2: fastArgon2 });
+    const { vault } = await createVault({ passphrase: 'uno dos tres cuatro cinco seis siete ocho', kdf: ARGON2_FLOOR, argon2: fastArgon2 });
     const k1 = { prf: randomBytes(32), salt: randomBytes(32) };
     const k2 = { prf: randomBytes(32), salt: randomBytes(32) };
     await vault.addSlot({ kind: 'fido2-prf', prfOutput: k1.prf }, 'Azul', { credentialId: 'cred-1', salt: toBase64(k1.salt) });
@@ -43,7 +43,7 @@ describe('FIDO2 PRF', () => {
   });
 
   it('no deja quitar la última forma de abrir que no sea el kit de emergencia', async () => {
-    const { vault } = await createVault({ passphrase: 'uno dos tres cuatro cinco seis', kdf: ARGON2_FLOOR, argon2: fastArgon2 });
+    const { vault } = await createVault({ passphrase: 'uno dos tres cuatro cinco seis siete ocho', kdf: ARGON2_FLOOR, argon2: fastArgon2 });
     const main = vault.slots.find((s) => s.kind === 'passphrase')!;
     expect(() => vault.removeSlot(main.id)).toThrow(/última/);
     const key = await vault.addSlot({ kind: 'fido2-prf', prfOutput: randomBytes(32) }, 'Llave', { credentialId: 'c' });

@@ -11,8 +11,9 @@ import { SecurityKeys } from './SecurityKeys';
 import { Passkeys } from './Passkeys';
 import { Share } from './Share';
 import { ReceiveFromDevice, SendToDevice } from './DeviceTransfer';
-import { ErrorBox, Screen, download } from './kit';
+import { ErrorBox, Screen, clearCopiedSecret, download } from './kit';
 import { Reauth } from './Reauth';
+import { Rekey } from './Rekey';
 
 const IDLE_MS = 2 * 60_000;
 
@@ -24,6 +25,7 @@ type View =
   | { name: 'home' }
   | { name: 'edit'; entry?: Entry }
   | { name: 'keys' }
+  | { name: 'rekey' }
   | { name: 'passkeys' }
   | { name: 'share' }
   | { name: 'send-device' }
@@ -58,6 +60,7 @@ export function App() {
     if (!vault) return;
     const file = vault.toFile();
     vault.lock();
+    clearCopiedSecret();
     setVault(null);
     setEntries([]);
     setBreached(new Set());
@@ -65,12 +68,16 @@ export function App() {
   }, [vault]);
 
   // Bloqueo automático: 2 minutos sin uso o al pasar a segundo plano.
+  // Mientras se muestra un kit nuevo (Recifrar todo) no corre el tiempo: copiar 24 palabras en papel no genera
+  // eventos y el kit se perdería. Pasar a segundo plano sigue bloqueando.
+  const idlePaused = view.name === 'rekey';
   useEffect(() => {
     if (!vault) return;
-    let timer = setTimeout(lock, IDLE_MS);
+    const arm = () => (idlePaused ? undefined : setTimeout(lock, IDLE_MS));
+    let timer = arm();
     const reset = () => {
       clearTimeout(timer);
-      timer = setTimeout(lock, IDLE_MS);
+      timer = arm();
     };
     const onHide = () => document.visibilityState === 'hidden' && lock();
     const events = ['pointerdown', 'keydown', 'scroll'] as const;
@@ -81,7 +88,7 @@ export function App() {
       events.forEach((ev) => window.removeEventListener(ev, reset));
       document.removeEventListener('visibilitychange', onHide);
     };
-  }, [vault, lock]);
+  }, [vault, lock, idlePaused]);
 
   const opened = async (v: UnlockedVault) => {
     setVault(v);
@@ -172,7 +179,18 @@ export function App() {
     case 'reauth':
       return <Reauth vault={vault!} action={view.action} onOk={view.then} onCancel={() => setView({ name: 'home' })} />;
     case 'keys':
-      return <SecurityKeys vault={vault!} onChanged={() => persist(vault!)} onBack={() => setView({ name: 'home' })} />;
+      return (
+        <SecurityKeys vault={vault!} onChanged={() => persist(vault!)} onBack={() => setView({ name: 'home' })} onRekey={() => setView({ name: 'rekey' })} />
+      );
+    case 'rekey':
+      return (
+        <Rekey
+          vault={vault!}
+          onSaved={() => persist(vault!)}
+          onDone={() => setView({ name: 'keys' })}
+          onBack={() => setView({ name: 'keys' })}
+        />
+      );
     case 'send-device':
       return <SendToDevice vault={vault!} onBack={() => setView({ name: 'home' })} />;
     case 'receive-device':
