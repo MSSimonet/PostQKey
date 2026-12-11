@@ -1,10 +1,15 @@
-# Cada tag vX.Y.Z publica una release con la build, su SBOM y una atestación de procedencia (SLSA, firmada con Sigstore).
-# Verificar: gh attestation verify postqkey-vX.Y.Z.zip --repo MSSimonet/PostQKey
+# Cada versión vX.Y.Z (tag o release creada desde GitHub) adjunta la app, la extensión y su SBOM, con las notas del CHANGELOG.
+# Con el repositorio público suma atestaciones de procedencia (SLSA, Sigstore): gh attestation verify postqkey-vX.Y.Z.zip --repo MSSimonet/PostQKey
 name: Release
 
 on:
   push:
     tags: ['v*.*.*']
+  release:
+    types: [published]
+
+concurrency:
+  group: release-${{ github.ref_name }}
 
 permissions:
   contents: write
@@ -41,6 +46,14 @@ jobs:
           sbom-path: postqkey-${{ github.ref_name }}.sbom.json
       - name: Notas de la versión desde el CHANGELOG
         run: awk -v v="${GITHUB_REF_NAME#v}" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > notas.md
-      - run: gh release create "$GITHUB_REF_NAME" "postqkey-${GITHUB_REF_NAME}.zip" "postqkey-extension-${GITHUB_REF_NAME}.zip" "postqkey-${GITHUB_REF_NAME}.sbom.json" --title "PostQKey ${GITHUB_REF_NAME}" --notes-file notas.md
+      - name: Publicar o completar la release
+        run: |
+          files=("postqkey-${GITHUB_REF_NAME}.zip" "postqkey-extension-${GITHUB_REF_NAME}.zip" "postqkey-${GITHUB_REF_NAME}.sbom.json")
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "PostQKey ${GITHUB_REF_NAME}" --notes-file notas.md
+          else
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" --title "PostQKey ${GITHUB_REF_NAME}" --notes-file notas.md
+          fi
         env:
           GH_TOKEN: ${{ github.token }}
