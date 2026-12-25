@@ -15,7 +15,7 @@
   "license": "AGPL-3.0-only",
   "dependencies": {
     "@noble/ciphers": "2.5.0",
-    "@noble/curves": "2.5.0",
+    "@noble/curves": "2.5.1",
     "@noble/hashes": "2.5.0",
     "@noble/post-quantum": "0.8.0",
     "@scure/bip39": "2.5.0",
