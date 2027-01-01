@@ -3,11 +3,23 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     groups:
       dev:
         dependency-type: development
+      prod:
+        dependency-type: production
+    ignore:
+      # typescript-eslint todavía no acepta TypeScript 7.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      # El proyecto y la CI usan Node 22.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
