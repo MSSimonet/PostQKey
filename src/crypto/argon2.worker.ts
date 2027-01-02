@@ -9,8 +9,6 @@ type Req =
 self.onmessage = async (ev: MessageEvent<Req>) => {
   // Los mensajes de la propia app llegan sin origen; se descarta cualquier otro.
   if (ev.origin !== '' && ev.origin !== self.location.origin) return;
-  // Los mensajes de la propia app llegan sin origen; se descarta cualquier otro.
-  if (ev.origin !== '' && ev.origin !== self.location.origin) return;
   const msg = ev.data;
   try {
     const result = msg.op === 'hash' ? await argon2id(msg.password, msg.salt, msg.params) : await calibrate(msg.targetMs);
