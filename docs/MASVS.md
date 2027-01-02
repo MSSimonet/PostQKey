@@ -61,7 +61,7 @@ Estado: ✅ cumple · 🟡 parcial · ➖ no aplica
 | --- | --- | --- |
 | CODE-1. Plataforma actualizada | ✅ | Requiere navegadores con WebAuthn PRF y `BarcodeDetector` o equivalente; avisa cuando falta soporte. |
 | CODE-2. Mecanismo de actualización | 🟡 | El service worker busca la página en la red primero y usa la copia guardada solo sin conexión, así una versión nueva llega en la siguiente carga. **Falta:** avisar en pantalla que hay una versión nueva. |
-| CODE-3. Componentes sin vulnerabilidades conocidas | ✅ | `npm audit` en CI (falla con severidad moderada), Dependabot semanal, versiones exactas para las bibliotecas criptográficas, GitHub Actions fijadas por hash, SBOM CycloneDX en cada release. **CodeQL está configurado pero no corre mientras el repositorio sea privado**; mientras tanto se usa Semgrep localmente (ver la auditoría interna). |
+| CODE-3. Componentes sin vulnerabilidades conocidas | ✅ | `npm audit` en CI (falla con severidad moderada), Dependabot diario, versiones exactas para las bibliotecas criptográficas, GitHub Actions fijadas por hash, SBOM CycloneDX en cada release. **CodeQL está configurado pero no corre mientras el repositorio sea privado**; mientras tanto se usa Semgrep localmente (ver la auditoría interna). |
 | CODE-4. Valida la entrada no confiable | ✅ | Archivos importados: validación de estructura, piso y techo de Argon2id, AAD y firma híbrida **obligatoria** verificada antes de usar nada. QR y paquetes: suma de control, firma, AEAD y contenido validado (solo textos, con límites). Pruebas negativas y de propiedades en [audit.test.ts](../test/audit.test.ts), [core.test.ts](../test/core.test.ts) y [pq.test.ts](../test/pq.test.ts). |
 
 ### MASVS-RESILIENCE: resistencia a ingeniería inversa
