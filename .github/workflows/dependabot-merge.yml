@@ -1,0 +1,62 @@
+# Fusiona los PR de Dependabot cuando CI y CodeQL terminan bien sobre el mismo commit.
+# No descarga ni ejecuta código del PR. Si algo falla, el PR queda abierto y main no cambia.
+name: Fusionar Dependabot
+
+on:
+  workflow_run:
+    workflows: [CI, CodeQL]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: fusionar-dependabot-${{ github.event.workflow_run.head_sha }}
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # fusionar
+      pull-requests: write # fusionar
+      actions: write # leer los resultados y lanzar la CI de main
+    steps:
+      - name: Comprobar y fusionar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          pr=$(gh api "repos/$GH_REPO/commits/$SHA/pulls" --jq \
+            ".[] | select(.state == \"open\" and .base.ref == \"main\" and .user.login == \"dependabot[bot]\" and .head.sha == \"$SHA\") | .number")
+          if [ -z "$pr" ]; then
+            echo "No hay un PR abierto de Dependabot en este commit."
+            exit 0
+          fi
+
+          for wf in ci.yml codeql.yml; do
+            ok=$(gh api "repos/$GH_REPO/actions/workflows/$wf/runs?head_sha=$SHA&event=pull_request" \
+              --jq '.workflow_runs[0].conclusion // "pendiente"')
+            if [ "$ok" != success ]; then
+              echo "$wf: $ok. Todavía no se fusiona."
+              exit 0
+            fi
+          done
+
+          # GitHub no permite que el token de Actions cambie archivos de workflows.
+          if gh api "repos/$GH_REPO/pulls/$pr/files?per_page=100" --jq '.[].filename' | grep -q '^\.github/workflows/'; then
+            echo "::notice::El PR #$pr cambia workflows: hay que fusionarlo a mano."
+            exit 0
+          fi
+
+          if gh pr merge "$pr" --squash --delete-branch --match-head-commit "$SHA"; then
+            # Una fusión hecha con este token no dispara la CI de main por sí sola.
+            gh workflow run ci.yml --ref main
+          else
+            echo "::warning::No se pudo fusionar el PR #$pr. Si hay conflictos, Dependabot lo rehace y se vuelve a intentar."
+          fi
