@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # La usa dependabot-merge.yml para probar main después de cada fusión automática.
+  workflow_dispatch:
 
 permissions:
   contents: read

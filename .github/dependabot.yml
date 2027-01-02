@@ -3,7 +3,14 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: monthly
+      # Todos los días, también sábados y domingos ("daily" solo corre de lunes a viernes).
+      interval: cron
+      cronjob: '0 6 * * *'
+      timezone: America/Argentina/Buenos_Aires
+    # Espera antes de tomar una versión nueva, por si sale con fallas o comprometida.
+    cooldown:
+      default-days: 3
+      semver-major-days: 14
     groups:
       dev:
         dependency-type: development
@@ -19,7 +26,13 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: monthly
+      # Todos los días, también sábados y domingos ("daily" solo corre de lunes a viernes).
+      interval: cron
+      cronjob: '0 6 * * *'
+      timezone: America/Argentina/Buenos_Aires
+    # Espera antes de tomar una versión nueva, por si sale con fallas o comprometida.
+    cooldown:
+      default-days: 3
     groups:
       actions:
         patterns: ['*']
